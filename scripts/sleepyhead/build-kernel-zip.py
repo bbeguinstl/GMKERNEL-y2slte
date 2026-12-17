@@ -20,18 +20,16 @@ def require(condition, description):
         raise ValueError(description)
 
 
-def fit_kernel(blob):
-    require(len(blob) >= 40, "Invalid FIT header")
+def fdt_properties(blob, *, max_depth):
+    require(len(blob) >= 40, "Invalid FDT header")
     magic, total, start, strings, _, _, _, _, strings_size, struct_size = struct.unpack_from(
         ">10I", blob
     )
-    require(magic == 0xD00DFEED and total <= len(blob), "Missing kernel 7 boot FIT")
-    require(40 <= start <= start + struct_size <= total, "Invalid FIT structure")
-    require(40 <= strings <= strings + strings_size <= total, "Invalid FIT strings")
+    require(magic == 0xD00DFEED and total <= len(blob), "Invalid FDT magic or length")
+    require(40 <= start <= start + struct_size <= total, "Invalid FDT structure")
+    require(40 <= strings <= strings + strings_size <= total, "Invalid FDT strings")
     end = start + struct_size
     path = []
-    kernel = None
-    compression = None
     while start + 4 <= end:
         token, = struct.unpack_from(">I", blob, start)
         start += 4
@@ -40,30 +38,61 @@ def fit_kernel(blob):
             path.append(blob[start:stop])
             start = (stop + 4) & ~3
         elif token == 2:
-            require(path, "Invalid FIT node stack")
+            require(path, "Invalid FDT node stack")
             path.pop()
         elif token == 3:
-            require(start + 8 <= end, "Truncated FIT property")
+            require(start + 8 <= end, "Truncated FDT property")
             size, name = struct.unpack_from(">2I", blob, start)
             start += 8
-            require(start + size <= end and name < strings_size, "FIT property outside bounds")
-            if path == [b"", b"images", b"kernel"]:
+            require(start + size <= end and name < strings_size, "FDT property outside bounds")
+            if len(path) <= max_depth:
                 stop = blob.index(b"\0", strings + name, strings + strings_size)
-                property_name = blob[strings + name:stop]
-                if property_name == b"data":
-                    kernel = blob[start:start + size]
-                elif property_name == b"compression":
-                    compression = blob[start:start + size].rstrip(b"\0")
+                yield tuple(path), blob[strings + name:stop], memoryview(blob)[start:start + size]
             start = (start + size + 3) & ~3
         elif token == 9:
-            break
+            require(not path, "Unclosed FDT node")
+            return
         elif token != 4:
-            raise ValueError("Unknown FIT token")
-    require(kernel and compression in (b"none", b"gzip"), "Missing kernel data in the FIT")
-    return kernel, compression
+            raise ValueError("Unknown FDT token")
+    raise ValueError("FDT end token is missing")
 
 
-def validate_boot(image, board, common_image):
+def fit_payload(blob):
+    properties = {(path, name): value for path, name, value in fdt_properties(blob, max_depth=3)}
+
+    def property_string(path, name):
+        value = bytes(properties.get((path, name), b""))
+        require(value.endswith(b"\0") and b"\0" not in value[:-1],
+                f"Missing or invalid FIT property {name.decode()}")
+        return value[:-1]
+
+    configurations = (b"", b"configurations")
+    configuration = configurations + (property_string(configurations, b"default"),)
+    images = (b"", b"images")
+    kernel = images + (property_string(configuration, b"kernel"),)
+    fdt = images + (property_string(configuration, b"fdt"),)
+
+    compression = property_string(kernel, b"compression")
+    require(property_string(kernel, b"type") == b"kernel" and compression in (b"none", b"gzip"),
+            "Invalid Linux kernel image in the FIT")
+    require(property_string(fdt, b"type") == b"flat_dt" and
+            property_string(fdt, b"compression") == b"none", "Invalid board FDT in the FIT")
+    image = properties.get((kernel, b"data"))
+    board = properties.get((fdt, b"data"))
+    require(image and board, "Missing inline kernel or board FDT in the FIT")
+    return image, compression, bytes(board)
+
+
+def validate_inner_dtb(dtb, codename):
+    root = {name: bytes(value) for path, name, value in fdt_properties(dtb, max_depth=1)
+            if path == (b"",)}
+    compatible = root.get(b"compatible", b"").split(b"\0")
+    expected = f"samsung,{codename}".encode()
+    require(compatible[:2] == [expected, b"samsung,exynos990"],
+            f"Linux 7 FIT device tree must describe {codename}")
+
+
+def validate_boot(image, board, common_image, *, codename=None):
     require(len(image) >= 2048 and image[:8] == b"ANDROID!", "Invalid boot header")
     page_size, version = struct.unpack_from("<2I", image, 36)
     require(page_size == 2048 and version == 2, "Expected Samsung Android boot v2")
@@ -85,11 +114,15 @@ def validate_boot(image, board, common_image):
     kernel_section = image[page_size:page_size + kernel]
     if kernel_section != common_image:
         start = page_size + (kernel + page_size - 1) // page_size * page_size
-        payload, compression = fit_kernel(image[start:start + ramdisk])
+        payload, compression, dtb = fit_payload(image[start:start + ramdisk])
+        if codename is not None:
+            validate_inner_dtb(dtb, codename)
         if compression == b"gzip":
             with gzip.GzipFile(fileobj=io.BytesIO(payload)) as uncompressed:
                 payload = uncompressed.read(len(common_image) + 1)
         require(payload == common_image, "Boot does not contain the qualified common Image")
+    else:
+        require(codename is None, "A board-specific device tree in a FIT is required")
 
 
 def validate_dtbo(image, codename):
@@ -144,7 +177,7 @@ def build(pairs, image, output):
                 for code, device in devices.items():
                     boot = (pairs / code / "boot.img").read_bytes()
                     dtbo = (pairs / code / "dtbo.img").read_bytes()
-                    validate_boot(boot, device["boot_board"], common_image)
+                    validate_boot(boot, device["boot_board"], common_image, codename=code)
                     validate_dtbo(dtbo, code)
                     directory = f"files/{code}"
                     add_entry(archive, f"{directory}/boot.img", boot)
