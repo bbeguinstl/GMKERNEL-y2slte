@@ -32,8 +32,12 @@ static int sleepyhead_r8s_bootargs(void)
 		"loop.max_part=7 firmware_class.path=/vendor/firmware "
 		"s3c2410_wdt.tmr_atboot=1 s3c2410_wdt.tmr_margin=60";
 	const char *next = exynos_prev_bl_get_bootargs();
+	static const char stock_ufs[] = "androidboot.boot_devices=13100000.ufs";
+	static const char mainline_ufs[] =
+		"androidboot.boot_devices=13100000.ufs,soc@0/13100000.ufs";
 	size_t used = strlen(arguments);
 	unsigned int android_properties = 0;
+	bool found_ufs = false;
 
 	if (!next)
 		return -ENOENT;
@@ -50,6 +54,20 @@ static int sleepyhead_r8s_bootargs(void)
 
 		if (length <= 12 || strncmp(start, "androidboot.", 12))
 			continue;
+
+		/*
+		 * Android derives the device path from the platform ancestor
+		 * of each GPT partition. The 7.x SoC bus is a platform parent
+		 * of UFS, unlike the older Samsung device tree.
+		 */
+		if (length == sizeof(stock_ufs) - 1 &&
+		    !strncmp(start, stock_ufs, length)) {
+			if (found_ufs)
+				continue;
+			start = mainline_ufs;
+			length = sizeof(mainline_ufs) - 1;
+			found_ufs = true;
+		}
 		if (length + 1 >= sizeof(arguments) - used)
 			return -E2BIG;
 
