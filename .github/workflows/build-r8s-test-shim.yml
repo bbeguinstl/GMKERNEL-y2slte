@@ -1,20 +1,30 @@
-name: Build the r8s test boot shim
+name: Assemble the r8s Android boot test
 
 on:
   push:
     branches: [exynos990-mainline-7]
-    paths: [.github/workflows/build-r8s-test-shim.yml]
+    paths:
+      - .github/workflows/build-r8s-test-shim.yml
+      - scripts/sleepyhead/prepare-android-shim.py
+      - scripts/sleepyhead/r8s-android.its
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   shim:
     name: Compile the r8s U-Boot shim
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 65
     steps:
+      - name: Checkout Sleepyhead packaging sources
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: sleepyhead
+          persist-credentials: false
+
       - name: Checkout the pinned Exynos U-Boot base
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -37,8 +47,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y \
             bc bison build-essential device-tree-compiler flex gcc-aarch64-linux-gnu \
-            libgnutls28-dev libssl-dev make pkg-config python3-dev \
-            python3-pyelftools python3-setuptools swig uuid-dev
+            cpio libgnutls28-dev libssl-dev libelf-dev make pkg-config python3-dev \
+            python3-pyelftools python3-setuptools swig u-boot-tools uuid-dev
 
       - name: Apply patches and build the shim
         shell: bash
@@ -52,6 +62,7 @@ jobs:
           tree="$(git -C u-boot rev-parse 'HEAD^{tree}')"
           [[ "$tree" == 18abe9ebc2b2* ]]
           printf '%s\n' "$tree" > "$artifact/u-boot.source-tree"
+          python3 sleepyhead/scripts/sleepyhead/prepare-android-shim.py u-boot
           export KBUILD_BUILD_USER=sleepyhead KBUILD_BUILD_HOST=github-actions
           printf '%s\n' '-g124997411d1f' > u-boot/.scmversion
           make -C u-boot O=out CC=aarch64-linux-gnu-gcc exynos990_defconfig
@@ -63,10 +74,99 @@ jobs:
           tail -c +4097 r8s-ubshim.bin | cmp - u-boot.bin
           sha256sum r8s-ubshim.bin u-boot.bin u-boot.source-tree > SHA256SUMS
 
-      - name: Upload the shim and its build evidence
+      - name: Wait for the matching kernel qualification
+        id: kernel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=50111715692
+          sha=612ae113da50fa81a2d4c743486ed849e4e569e8
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" |
+            jq -e --arg sha "$sha" '
+              .head_sha == $sha and
+              .head_branch == "exynos990-mainline-7" and
+              .path == ".github/workflows/qualify-exynos990-mainline.yml"
+            ' >/dev/null
+          gh run watch "$run_id" -R "$GITHUB_REPOSITORY" --exit-status --interval 20
+          printf 'run_id=%s\nsha=%s\n' "$run_id" "$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Download the qualified Linux 7 kernel and DTB
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.kernel.outputs.run_id }}
+          name: exynos990-kernel7-compile-only
+          path: kernel7
+
+      - name: Checkout the source of the Android ramdisk and Samsung outer DT
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: a9dc6ff0cf9b0f852ccd420ff5319737d4e0d8ab
+          path: samsung-template
+          submodules: true
+          persist-credentials: false
+
+      - name: Build only the Samsung outer DT tables
+        working-directory: samsung-template
+        run: bash build.sh -m r8s -k n -d y
+
+      - name: Assemble the r8s Android boot and DTBO pair
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ steps.kernel.outputs.sha }}
+        run: |
+          (cd kernel7 && sha256sum -c SHA256SUMS)
+          test "$(cat kernel7/source-commit)" = "$SOURCE_SHA"
+          artifact="$GITHUB_WORKSPACE/android-boot-test"
+          work="$RUNNER_TEMP/android-fit"
+          mkdir -p "$artifact/r8s" "$work/ramdisk"
+          install -m 644 kernel7/exynos990-r8s.dtb "$work/"
+          gzip -n -c kernel7/Image > "$work/Image.gz"
+          cp -a samsung-template/build/ramdisk/. "$work/ramdisk/"
+          # The ramdisk must not format or run filesystem repair during bring-up.
+          sed -i -e 's/,formattable//g' -e 's/,check\(,\|$\)/\1/g' "$work/ramdisk/fstab.exynos990"
+          if awk '!/^#/ && NF >= 5 { print $5 }' "$work/ramdisk/fstab.exynos990" |
+               grep -Eq '(^|,)(formattable|check)(,|$)'; then
+            echo "::error::Unexpected format or repair flag in boot ramdisk"
+            exit 1
+          fi
+          (cd "$work/ramdisk" && find . -mindepth 1 -print0 | sort -z |
+            cpio --null --reproducible -o -H newc -R 0:0 | gzip -n) > "$work/android-ramdisk.cpio.gz"
+          install -m 644 sleepyhead/scripts/sleepyhead/r8s-android.its "$work/"
+          (cd "$work" && mkimage -f r8s-android.its sleepyhead-r8s.itb)
+          template_out=samsung-template/build/out/r8s
+          samsung-template/toolchain/mkbootimg \
+            --base 0x10000000 --board SRPTF26B014KU --header_version 2 \
+            --cmdline 'androidboot.hardware=exynos990 loop.max_part=7' \
+            --pagesize 2048 --hashtype sha1 --os_version 16.0.0 --os_patch_level 2026-05 \
+            --kernel boot-shim/r8s-ubshim.bin --kernel_offset 0x00008000 \
+            --ramdisk "$work/sleepyhead-r8s.itb" --ramdisk_offset 0x01000000 \
+            --dtb "$template_out/dtb.img" --dtb_offset 0x00000000 \
+            --second_offset 0xF0000000 --tags_offset 0x00000100 -o "$artifact/r8s/boot.img"
+          install -m 644 "$template_out/dtbo.img" "$artifact/r8s/dtbo.img"
+          test "$(stat -c %s "$artifact/r8s/boot.img")" -le 61865984
+          python3 - "$artifact/r8s" <<'PY'
+          import importlib.util
+          from pathlib import Path
+          import sys
+          spec = importlib.util.spec_from_file_location(
+              "packer", "sleepyhead/scripts/sleepyhead/build-kernel-zip.py"
+          )
+          packer = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(packer)
+          pair = Path(sys.argv[1])
+          packer.validate_boot(
+              (pair / "boot.img").read_bytes(), "SRPTF26B014KU", Path("kernel7/Image").read_bytes()
+          )
+          packer.validate_dtbo((pair / "dtbo.img").read_bytes(), "r8s")
+          PY
+          install -m 644 kernel7/source-commit "$artifact/"
+          (cd "$artifact" && sha256sum r8s/boot.img r8s/dtbo.img source-commit > SHA256SUMS)
+
+      - name: Upload the r8s boot-test pair
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: r8s-test-shim
-          path: boot-shim/
+          name: r8s-android-boot-test-pair
+          path: android-boot-test/
           if-no-files-found: error
           retention-days: 14

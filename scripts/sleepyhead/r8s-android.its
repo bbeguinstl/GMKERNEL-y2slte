@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+
+/ {
+	description = "Sleepyhead Android - r8s kernel 7 boot test";
+	#address-cells = <2>;
+
+	images {
+		kernel {
+			description = "Shared Sleepyhead Linux 7";
+			data = /incbin/("Image.gz");
+			type = "kernel";
+			arch = "arm64";
+			os = "linux";
+			compression = "gzip";
+			load = <0 0x82400000>;
+			entry = <0 0x82400000>;
+			hash-1 { algo = "sha256"; };
+		};
+
+		fdt-r8s {
+			description = "SM-G780F Exynos 990";
+			data = /incbin/("exynos990-r8s.dtb");
+			type = "flat_dt";
+			arch = "arm64";
+			compression = "none";
+			hash-1 { algo = "sha256"; };
+		};
+
+		android-initrd {
+			description = "Sleepyhead Android initramfs";
+			data = /incbin/("android-ramdisk.cpio.gz");
+			type = "ramdisk";
+			arch = "arm64";
+			os = "linux";
+			compression = "gzip";
+			hash-1 { algo = "sha256"; };
+		};
+	};
+
+	configurations {
+		default = "sleepyhead-r8s";
+
+		sleepyhead-r8s {
+			description = "Sleepyhead Android (SM-G780F)";
+			kernel = "kernel";
+			fdt = "fdt-r8s";
+			ramdisk = "android-initrd";
+		};
+	};
+};
