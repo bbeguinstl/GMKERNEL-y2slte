@@ -20,3 +20,11 @@ config DMABUF_HEAPS_CMA
 	  Choose this option to enable dma-buf CMA heap. This heap is backed
 	  by the Contiguous Memory Allocator (CMA). If your system has these
 	  regions, you should say Y here.
+
+config DMABUF_HEAPS_EXYNOS_ION_COMPAT
+	bool "Legacy Exynos ION cached system allocations"
+	depends on DMABUF_HEAPS_SYSTEM=y && ARCH_EXYNOS
+	help
+	  Provide the legacy /dev/ion query and cached system heap allocation
+	  used by older Exynos Android hardware services. This does not support
+	  secure, uncached, camera or codec-specific heaps.

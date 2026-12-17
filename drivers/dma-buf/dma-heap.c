@@ -7,12 +7,15 @@
  */
 
 #include <linux/cdev.h>
+#include <linux/cleanup.h>
+#include <linux/compat.h>
 #include <linux/device.h>
 #include <linux/dma-buf.h>
 #include <linux/dma-heap.h>
 #include <linux/err.h>
 #include <linux/export.h>
 #include <linux/list.h>
+#include <linux/miscdevice.h>
 #include <linux/nospec.h>
 #include <linux/syscalls.h>
 #include <linux/uaccess.h>
@@ -72,10 +75,9 @@ static int dma_heap_open(struct inode *inode, struct file *file)
 	return 0;
 }
 
-static struct dma_buf *dma_heap_ioctl_allocate(struct file *file, void *data)
+static struct dma_buf *dma_heap_allocate(struct dma_heap *heap,
+					 struct dma_heap_allocation_data *heap_allocation)
 {
-	struct dma_heap_allocation_data *heap_allocation = data;
-	struct dma_heap *heap = file->private_data;
 	struct dma_buf *dmabuf;
 	int fd;
 	size_t len;
@@ -109,6 +111,136 @@ static struct dma_buf *dma_heap_ioctl_allocate(struct file *file, void *data)
 
 	return dmabuf;
 }
+
+#ifdef CONFIG_DMABUF_HEAPS_EXYNOS_ION_COMPAT
+/*
+ * The legacy Exynos HALs query and allocate the cached system heap using
+ * the modern fixed-width ION UAPI. Keep secure and uncached heap requests
+ * distinct from cached system allocations.
+ */
+#define EXYNOS_ION_FLAG_CACHED	BIT(0)
+
+struct exynos_ion_alloc {
+	__u64 len;
+	__u32 heap_id_mask;
+	__u32 flags;
+	__u32 fd;
+	__u32 unused;
+};
+
+struct exynos_ion_heap_data {
+	char name[32];
+	__u32 type;
+	__u32 heap_id;
+	__u32 size;
+	__u32 heap_flags;
+	__u32 reserved;
+};
+
+struct exynos_ion_query {
+	__u32 cnt;
+	__u32 reserved0;
+	__u64 heaps;
+	__u32 reserved1;
+	__u32 reserved2;
+};
+
+#define EXYNOS_ION_ALLOC		_IOWR('I', 0, struct exynos_ion_alloc)
+#define EXYNOS_ION_HEAP_QUERY	_IOWR('I', 8, struct exynos_ion_query)
+
+static struct dma_heap *exynos_ion_system_heap(void)
+{
+	struct dma_heap *heap;
+
+	guard(mutex)(&heap_list_lock);
+	list_for_each_entry(heap, &heap_list, list) {
+		if (!strcmp(heap->name, "system"))
+			return heap;
+	}
+
+	return NULL;
+}
+
+static long exynos_ion_query(void __user *arg, struct dma_heap *heap)
+{
+	struct exynos_ion_heap_data system_heap = { .name = "ion_system_heap" };
+	struct exynos_ion_query query;
+
+	if (copy_from_user(&query, arg, sizeof(query)))
+		return -EFAULT;
+	if (query.reserved0 || query.reserved1 || query.reserved2)
+		return -EINVAL;
+	if (heap && query.cnt && query.heaps &&
+	    copy_to_user(u64_to_user_ptr(query.heaps), &system_heap,
+			 sizeof(system_heap)))
+		return -EFAULT;
+
+	query.cnt = !!heap;
+	return copy_to_user(arg, &query, sizeof(query)) ? -EFAULT : 0;
+}
+
+static long exynos_ion_allocate(void __user *arg, struct dma_heap *heap)
+{
+	struct dma_heap_allocation_data allocation = {
+		.fd_flags = O_RDWR | O_CLOEXEC,
+	};
+	struct exynos_ion_alloc ion;
+	struct dma_buf *buffer;
+
+	if (copy_from_user(&ion, arg, sizeof(ion)))
+		return -EFAULT;
+	if (ion.unused || !ion.len || ion.len > SIZE_MAX - (PAGE_SIZE - 1))
+		return -EINVAL;
+	if (!(ion.heap_id_mask & BIT(0)) || ion.flags != EXYNOS_ION_FLAG_CACHED)
+		return -EOPNOTSUPP;
+	if (!heap)
+		return -ENODEV;
+
+	allocation.len = ion.len;
+	buffer = dma_heap_allocate(heap, &allocation);
+	if (IS_ERR(buffer))
+		return PTR_ERR(buffer);
+
+	ion.fd = allocation.fd;
+	if (copy_to_user(arg, &ion, sizeof(ion))) {
+		put_unused_fd(allocation.fd);
+		dma_buf_put(buffer);
+		return -EFAULT;
+	}
+	dma_buf_fd_install(buffer, allocation.fd);
+	return 0;
+}
+
+static long exynos_ion_ioctl(struct file *file, unsigned int command,
+			    unsigned long argument)
+{
+	void __user *arg = (void __user *)argument;
+
+	switch (command) {
+	case EXYNOS_ION_ALLOC:
+		return exynos_ion_allocate(arg, exynos_ion_system_heap());
+	case EXYNOS_ION_HEAP_QUERY:
+		return exynos_ion_query(arg, exynos_ion_system_heap());
+	default:
+		return -ENOTTY;
+	}
+}
+
+static const struct file_operations exynos_ion_fops = {
+	.owner = THIS_MODULE,
+	.unlocked_ioctl = exynos_ion_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl = compat_ptr_ioctl,
+#endif
+};
+
+static struct miscdevice exynos_ion_device = {
+	.minor = MISC_DYNAMIC_MINOR,
+	.name = "ion",
+	.fops = &exynos_ion_fops,
+};
+module_misc_device(exynos_ion_device);
+#endif /* CONFIG_DMABUF_HEAPS_EXYNOS_ION_COMPAT */
 
 static unsigned int dma_heap_ioctl_cmds[] = {
 	DMA_HEAP_IOCTL_ALLOC,
@@ -161,7 +293,7 @@ static long dma_heap_ioctl(struct file *file, unsigned int ucmd,
 
 	switch (kcmd) {
 	case DMA_HEAP_IOCTL_ALLOC:
-		dmabuf = dma_heap_ioctl_allocate(file, kdata);
+		dmabuf = dma_heap_allocate(file->private_data, kdata);
 
 		if (IS_ERR(dmabuf)) {
 			ret = PTR_ERR(dmabuf);

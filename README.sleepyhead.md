@@ -53,3 +53,22 @@ O instalador só abre os blocos `boot` e `dtbo`.
 Antes de distribuir, cada par precisa inicializar a ROM Sleepyhead no modelo
 correspondente e passar pela qualificação de periféricos. O artefato
 `exynos990-kernel7-compile-only` contém o Image e os DTBs de compilação.
+
+## Dependências dos HALs Android
+
+A configuração Sleepyhead inclui o DMA-BUF system heap e uma interface ION
+limitada a buffers de sistema em cache. A adaptação segue a descoberta do
+[port do Miguel](https://github.com/miguelbarretoo/yet_another_990_upstream/commit/40a07b57ffbf).
+Alocações seguras, sem cache e heaps privados dos HALs ainda precisam de
+integração própria. O controlador gráfico do kernel 7 continua Panfrost e
+precisa de uma pilha gráfica Android compatível.
+
+O painel EA8079 do r8s registra `/sys/class/backlight/panel`, como o driver
+que acompanha o ColorOS atual. A curva de 0 a 255 permanece a do painel DRM.
+O ajuste com fator 100 do S6E3HAB da One UI resolve outra escala.
+
+O artefato `r8s-kernel7-android-modules` carrega os novos módulos
+descomprimidos, a ordem de carga, as dependências, a revisão e os hashes.
+A montagem segue o layout plano usado por Android e pelo empacotador 5.15
+do Miguel. Wi-Fi, modem e sensor hub precisam de firmware e adaptação de
+HAL. A build conserva a lista separada do ramdisk de primeiro estágio.

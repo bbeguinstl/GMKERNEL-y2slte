@@ -319,7 +319,8 @@ static int r8s_probe(struct mipi_dsi_device *dsi)
 	dsi->format = MIPI_DSI_FMT_RGB888;
 	dsi->mode_flags = MIPI_DSI_CLOCK_NON_CONTINUOUS;
 
-	rp->bl = devm_backlight_device_register(dev, dev_name(dev), dev, rp, &r8s_bl_ops, &props);
+	/* Keep the backlight path used by the Samsung Android HAL. */
+	rp->bl = devm_backlight_device_register(dev, "panel", dev, rp, &r8s_bl_ops, &props);
 	if (IS_ERR(rp->bl))
 		return dev_err_probe(dev, PTR_ERR(rp->bl), "failed to register backlight\n");
 	rp->panel.backlight = rp->bl;

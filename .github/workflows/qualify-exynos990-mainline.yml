@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y \
             bc bison device-tree-compiler flex gcc-aarch64-linux-gnu jq \
-            libelf-dev libssl-dev make pahole zstd
+            kmod libelf-dev libssl-dev make pahole zstd
 
       - name: Compile common kernel, modules and device trees
         shell: bash
@@ -58,7 +58,10 @@ jobs:
           make O="$build_dir" olddefconfig
           grep -Fx 'CONFIG_INITRAMFS_SOURCE=""' "$build_dir/.config"
           while IFS= read -r setting; do
-            if [[ "$setting" == CONFIG_* ]] && ! grep -Fxq "$setting" "$build_dir/.config"; then
+            if [[ "$setting" != CONFIG_* && "$setting" != '# CONFIG_'*' is not set' ]]; then
+              continue
+            fi
+            if ! grep -Fxq "$setting" "$build_dir/.config"; then
               echo "::error file=$profile::Missing setting after olddefconfig: $setting"
               exit 1
             fi
@@ -85,6 +88,29 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > "$artifact/source-commit"
           cd "$artifact"
           sha256sum Image kernel.config *.dtb devices.json source-commit > SHA256SUMS
+
+      - name: Stage the r8s Android modules with their dependencies
+        shell: bash
+        run: |
+          export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+          build_dir="$RUNNER_TEMP/kernel"
+          installed="$RUNNER_TEMP/modules"
+          make O="$build_dir" modules_install INSTALL_MOD_PATH="$installed" INSTALL_MOD_STRIP=1
+          release="$(cat "$build_dir/include/config/kernel.release")"
+          modules="$GITHUB_WORKSPACE/r8s-android-modules"
+          python3 scripts/sleepyhead/stage-modules.py "$installed/lib/modules/$release" \
+            scripts/sleepyhead/r8s.modules "$modules/lib/modules"
+          printf '%s\n' "$release" > "$modules/kernel.release"
+          printf '%s\n' "$GITHUB_SHA" > "$modules/source-commit"
+          (cd "$modules" && sha256sum kernel.release source-commit lib/modules/* > SHA256SUMS)
+
+      - name: Upload the r8s module bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: r8s-kernel7-android-modules
+          path: r8s-android-modules/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload compilation evidence
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
