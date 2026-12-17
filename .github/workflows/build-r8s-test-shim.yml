@@ -1,0 +1,72 @@
+name: Build the r8s test boot shim
+
+on:
+  push:
+    branches: [exynos990-mainline-7]
+    paths: [.github/workflows/build-r8s-test-shim.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shim:
+    name: Compile the r8s U-Boot shim
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout the pinned Exynos U-Boot base
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: chiffathefox/u-boot
+          ref: dec4927b4ad5b789b0854050096fc80250627de7
+          path: u-boot
+          persist-credentials: false
+
+      - name: Checkout the Pulpoff r8s patch series
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: pulpoff/vibeos
+          ref: 4f35c9a6363b47d5a5be6efaaed5f2e34b16cf30
+          sparse-checkout: patches/u-boot-s20
+          path: vibeos
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y \
+            bc bison build-essential device-tree-compiler flex gcc-aarch64-linux-gnu \
+            libgnutls28-dev libssl-dev make pkg-config python3-dev \
+            python3-pyelftools python3-setuptools swig uuid-dev
+
+      - name: Apply patches and build the shim
+        shell: bash
+        run: |
+          export ARCH=arm CROSS_COMPILE=aarch64-linux-gnu- SOURCE_DATE_EPOCH=1795532197
+          patches="$GITHUB_WORKSPACE/vibeos/patches/u-boot-s20"
+          artifact="$GITHUB_WORKSPACE/boot-shim"
+          mkdir -p "$artifact"
+          git -C u-boot -c user.name=Sleepyhead -c user.email=ci@users.noreply.github.com \
+            am "$patches"/000*.patch
+          tree="$(git -C u-boot rev-parse 'HEAD^{tree}')"
+          [[ "$tree" == 18abe9ebc2b2* ]]
+          printf '%s\n' "$tree" > "$artifact/u-boot.source-tree"
+          export KBUILD_BUILD_USER=sleepyhead KBUILD_BUILD_HOST=github-actions
+          printf '%s\n' '-g124997411d1f' > u-boot/.scmversion
+          make -C u-boot O=out CC=aarch64-linux-gnu-gcc exynos990_defconfig
+          make -C u-boot O=out CC=aarch64-linux-gnu-gcc -j"$(nproc)"
+          install -m 644 u-boot/out/u-boot.bin "$artifact/"
+          bash "$patches/shim/build-ubshim.sh" "$artifact/u-boot.bin" "$artifact/r8s-ubshim.bin"
+
+          cd "$artifact"
+          tail -c +4097 r8s-ubshim.bin | cmp - u-boot.bin
+          sha256sum r8s-ubshim.bin u-boot.bin u-boot.source-tree > SHA256SUMS
+
+      - name: Upload the shim and its build evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: r8s-test-shim
+          path: boot-shim/
+          if-no-files-found: error
+          retention-days: 14
