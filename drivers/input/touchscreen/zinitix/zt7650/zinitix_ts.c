@@ -8733,34 +8733,28 @@ static int init_sec_factory(struct zt_ts_info *info)
 		goto err_alloc;
 	}
 
-	ret = sec_cmd_init(&info->sec, sec_cmds,
-			ARRAY_SIZE(sec_cmds), SEC_CLASS_DEVT_TSP);
+	ret = sec_cmd_init_without_platdata(&info->sec, sec_cmds,
+			ARRAY_SIZE(sec_cmds), SEC_CLASS_DEVT_TSP,
+			&touchscreen_attr_group);
 	if (ret < 0) {
 		input_err(true, &info->client->dev,
 				"%s: Failed to sec_cmd_init\n", __func__);
 		goto err_init_cmd;
 	}
 
-	ret = sysfs_create_group(&info->sec.fac_dev->kobj,
-			&touchscreen_attr_group);
-	if (ret < 0) {
-		input_err(true, &info->client->dev,
-				"%s: FTS Failed to create sysfs attributes\n", __func__);
-		goto err_create_sysfs;
-	}
-
 	ret = sysfs_create_link(&info->sec.fac_dev->kobj,
 			&info->input_dev->dev.kobj, "input");
 	if (ret < 0) {
 		input_err(true, &info->client->dev, "%s: Failed to create link\n", __func__);
-		goto err_create_sysfs;
+		goto err_input_link;
 	}
 
 	info->raw_data = raw_data;
 
 	return ret;
 
-err_create_sysfs:
+err_input_link:
+	sec_cmd_exit(&info->sec, SEC_CLASS_DEVT_TSP);
 err_init_cmd:
 	kfree(raw_data);
 err_alloc:
@@ -10086,7 +10080,7 @@ static int zt_ts_probe(struct i2c_client *client,
 	if (ret) {
 		input_err(true, &client->dev, "%s: Failed to init sec factory device\n", __func__);
 
-		goto err_kthread_create_failed;
+		goto err_init_sec_factory;
 	}
 
 	info->register_cb = info->pdata->register_cb;
@@ -10134,9 +10128,7 @@ static int zt_ts_probe(struct i2c_client *client,
 	input_log_fix();
 	return 0;
 
-err_kthread_create_failed:
-	sec_cmd_exit(&info->sec, SEC_CLASS_DEVT_TSP);
-	kfree(info->raw_data);
+err_init_sec_factory:
 #ifdef USE_MISC_DEVICE
 	misc_deregister(&touch_misc_device);
 err_misc_register:
