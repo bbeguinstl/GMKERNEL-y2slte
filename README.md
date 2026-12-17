@@ -88,13 +88,12 @@ Changes on top of 7.2.15
   all of the RAM, the MAX77705 charger and fuel gauge, the touchscreen bus, Wi-Fi, the modem,
   the amps, the microphones, the vibrator and the torch, the sensor hub, fixed SPI bus numbers,
   the thermistors, the MAX77705's USB-C/PD block.
-* `arm64: configs: r8s_defconfig`.
+* `arm64: configs: exynos9830_defconfig` plus one model fragment such as `r8s.config`, `x1s.config` or `x1slte.config`.
 
 Building
 ========
 
-    make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- r8s_defconfig
-    make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) Image exynos/exynos990-r8s.dtb
+    ./build.sh -m r8s
 
 UFS is `status = "disabled"` in `exynos990-r8s.dts` for now, so a kernel that is only being
 tried cannot touch the phone's storage; enable `ufs@13100000` and `phy@13104000` (for example
@@ -104,9 +103,9 @@ to mount it.
 The initramfs and the device tree of a release
 ----------------------------------------------
 
-`r8s_defconfig` builds the initramfs into the kernel (the S20 FE's S-Boot only starts a kernel that carries it):
-`CONFIG_INITRAMFS_SOURCE="initramfs/root initramfs/extra.list"`, relative to the **build directory** (`O=`), with the
-files given to root. That tree is made by [VibeOS](https://github.com/pulpoff/vibeos)'s
+`exynos9830_defconfig` plus `r8s.config` builds the initramfs into the kernel (the S20 FE S-Boot only starts a kernel that carries it):
+`CONFIG_INITRAMFS_SOURCE="initramfs/root initramfs/extra.list"`, relative to the **build directory** (`O=`), with
+the files given to root. That tree is made by [VibeOS](https://github.com/pulpoff/vibeos)'s
 [`image/s20/build-initramfs.sh`](https://github.com/pulpoff/vibeos/blob/ec120ee4eff535609d776cc3867494b15e6172a7/image/s20/build-initramfs.sh)
 from `image/s20/init` and `image/s20/reboot2.c` (commit `ec120ee4eff5`; the released `init` is that file byte for byte)
 and Debian trixie's arm64 packages. [`initramfs/MANIFEST`](initramfs/MANIFEST) lists every binary, library and data
@@ -117,9 +116,10 @@ file of the tree with its sha256, the package and version it comes from, and the
     # Debian image with wireless-regdb 2026.09.03-1 (its upstream-signed regulatory.db and .p7s)
     S20_INITRAMFS_DEBS=$DEBS REGDB_FROM=$IMG sh vibeos/image/s20/build-initramfs.sh out/initramfs
     awk '!/^#/ {print $1 "  " $3}' initramfs/MANIFEST | (cd out/initramfs/root && sha256sum -c)
-    make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O=out r8s_defconfig
+    make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O=out exynos9830_defconfig
+    scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/r8s.config
+    make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O=out olddefconfig
     make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O=out -j$(nproc) Image modules exynos/exynos990-r8s.dtb
-
 `reboot2` is built from `reboot2.c` with `aarch64-linux-gnu-gcc -static -Os -s` (Debian's GCC 14.2.0-19 gives the
 sha256 in the manifest). The kernel embeds the files' modification times, so the Image is byte-identical only if the
 tree's mtimes are those of the release build. Root has no password; the login shells (telnet, SSH on 172.16.43.1 and a

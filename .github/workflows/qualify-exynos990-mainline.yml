@@ -58,14 +58,19 @@ jobs:
             dtbs+=("exynos/$dtb")
           done <<< "$targets"
 
-          make O="$build_dir" r8s_defconfig
+          make O="$build_dir" exynos9830_defconfig
+          model_profile=arch/arm64/configs/r8s.config
           profile=arch/arm64/configs/sleepyhead.config
-          scripts/kconfig/merge_config.sh -m -O "$build_dir" "$build_dir/.config" "$profile"
+          scripts/kconfig/merge_config.sh -m -O "$build_dir" "$build_dir/.config" "$model_profile" "$profile"
           # Android uses an external boot ramdisk. The CI artifact has no userspace.
           scripts/config --file "$build_dir/.config" --set-str INITRAMFS_SOURCE ""
           make O="$build_dir" olddefconfig
           grep -Fx 'CONFIG_INITRAMFS_SOURCE=""' "$build_dir/.config"
+          for profile in "$model_profile" "$profile"; do
           while IFS= read -r setting; do
+            if [[ "$profile" == "$model_profile" && "$setting" == CONFIG_INITRAMFS_SOURCE=* ]]; then
+              continue
+            fi
             if [[ "$setting" != CONFIG_* && "$setting" != '# CONFIG_'*' is not set' ]]; then
               continue
             fi
@@ -74,6 +79,7 @@ jobs:
               exit 1
             fi
           done < "$profile"
+          done
           make O="$build_dir" -j"$(nproc)" Image modules "${dtbs[@]}"
 
           artifact="$GITHUB_WORKSPACE/qualification"
