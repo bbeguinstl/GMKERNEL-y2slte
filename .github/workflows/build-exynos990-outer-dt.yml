@@ -26,6 +26,7 @@ jobs:
         with:
           ref: a9dc6ff0cf9b0f852ccd420ff5319737d4e0d8ab
           path: samsung
+          submodules: true
           persist-credentials: false
       - name: Install device-tree build dependencies
         run: |
