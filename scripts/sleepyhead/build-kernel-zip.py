@@ -134,14 +134,21 @@ def validate_dtbo(image, codename):
     require(count and 32 <= entries < end <= total <= len(image) and page in (2048, 4096),
             "DTBO table bounds invalid")
     require(not image[total:].strip(b"\x00\xff"), "Unexpected data after DTBO table")
-    families = {codename.upper().encode(), codename.removesuffix("lte").upper().encode()}
-    for index in range(count):
-        size, offset = struct.unpack_from(">2I", image, entries + index * stride)
-        require(end <= offset and 4 <= size <= total - offset, "DTBO payload out of bounds")
-        dtb = image[offset:offset + size]
-        require(dtb[:4] == b"\xd0\x0d\xfe\xed", "Invalid DTBO payload")
-        require(any(b"samsung," + family + b" " in dtb for family in families),
-                f"DTBO does not describe {codename}")
+    layout = json.loads(MAP.read_text())[codename]["dtbo_layout"]
+    require(count == len(layout), f"Unexpected DTBO revision count for {codename}")
+    for index, (model, first, last) in enumerate(layout):
+        size, offset, _, _, custom0, custom1, _, _ = struct.unpack_from(
+            ">8I", image, entries + index * stride
+        )
+        require(end <= offset and 40 <= size <= total - offset, "DTBO payload out of bounds")
+        require((custom0, custom1) == (first, last),
+                f"Unexpected DTBO revision range for {codename} at index {index}")
+        root = {key: bytes(value) for node, key, value in
+                fdt_properties(image[offset:offset + size], max_depth=1)
+                if node == (b"",)}
+        compatible = root.get(b"compatible", b"").split(b"\0")
+        require(compatible[:2] == [model.encode(), b"samsung,EXYNOS990"],
+                f"DTBO overlay {index} does not match the {codename} hardware variant")
 
 
 def add_entry(archive, name, contents, permission=0o644):

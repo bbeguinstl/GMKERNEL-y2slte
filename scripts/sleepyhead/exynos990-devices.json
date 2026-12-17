@@ -3,66 +3,138 @@
     "family": "r8s",
     "model": "SM-G780F",
     "dtb": "exynos990-r8s.dtb",
-    "boot_board": "SRPTF26B014KU"
+    "boot_board": "SRPTF26B014KU",
+    "dtbo_layout": [
+      ["samsung,R8S EUR OPEN 00", 0, 1],
+      ["samsung,R8S EUR OPEN 02", 2, 4],
+      ["samsung,R8S EUR OPEN 05", 5, 255]
+    ]
   },
   "x1s": {
     "family": "x1s",
     "model": "SM-G981B",
     "dtb": "exynos990-x1s.dtb",
-    "boot_board": "SRPSI19A018KU"
+    "boot_board": "SRPSI19A018KU",
+    "dtbo_layout": [
+      ["samsung,X1S EUR OPEN 05", 83886080, 83886080],
+      ["samsung,X1S EUR OPEN 16", 268435456, 268435456],
+      ["samsung,X1S EUR OPEN 17", 285212672, 301989888],
+      ["samsung,X1S EUR OPEN 19", 318767104, 335544320],
+      ["samsung,X1S EUR OPEN 21", 352321536, 4278190080]
+    ]
   },
   "x1slte": {
     "family": "x1s",
     "model": "SM-G980F",
     "dtb": "exynos990-x1slte.dtb",
-    "boot_board": "SRPSJ28B018KU"
+    "boot_board": "SRPSJ28B018KU",
+    "dtbo_layout": [
+      ["samsung,X1SLTE EUR OPEN 00", 0, 335544320],
+      ["samsung,X1SLTE EUR OPEN 21", 352321536, 4278190080]
+    ]
   },
   "y2s": {
     "family": "y2s",
     "model": "SM-G986B",
     "dtb": "exynos990-y2s.dtb",
     "boot_board": "SRPSG12A018KU",
-    "requires_memory_handoff": true
+    "requires_memory_handoff": true,
+    "dtbo_layout": [
+      ["samsung,Y2S EUR OPEN 04", 67108864, 67108864],
+      ["samsung,Y2S EUR OPEN 05", 83886080, 83886080],
+      ["samsung,Y2S EUR OPEN 06", 100663296, 100663296],
+      ["samsung,Y2S EUR OPEN 16", 268435456, 268435456],
+      ["samsung,Y2S EUR OPEN 17", 285212672, 285212672],
+      ["samsung,Y2S EUR OPEN 18", 301989888, 301989888],
+      ["samsung,Y2S EUR OPEN 19", 318767104, 335544320],
+      ["samsung,Y2S EUR OPEN 21", 352321536, 4278190080]
+    ]
   },
   "y2slte": {
     "family": "y2s",
     "model": "SM-G985F",
     "dtb": "exynos990-y2slte.dtb",
     "boot_board": "SRPSJ28A018KU",
-    "requires_memory_handoff": true
+    "requires_memory_handoff": true,
+    "dtbo_layout": [
+      ["samsung,Y2SLTE EUR OPEN 00", 0, 335544320],
+      ["samsung,Y2SLTE EUR OPEN 21", 352321536, 4278190080]
+    ]
   },
   "z3s": {
     "family": "z3s",
     "model": "SM-G988B",
     "dtb": "exynos990-z3s.dtb",
     "boot_board": "SRPSI19B018KU",
-    "requires_memory_handoff": true
+    "requires_memory_handoff": true,
+    "dtbo_layout": [
+      ["samsung,Z3S EUR OPEN 16", 268435456, 268435456],
+      ["samsung,Z3S EUR OPEN 17", 285212672, 285212672],
+      ["samsung,Z3S EUR OPEN 18", 301989888, 318767104],
+      ["samsung,Z3S EUR OPEN 20", 335544320, 335544320],
+      ["samsung,Z3S EUR OPEN 21", 352321536, 352321536],
+      ["samsung,Z3S EUR OPEN 22", 369098752, 385875968],
+      ["samsung,Z3S EUR OPEN 24", 402653184, 4278190080]
+    ]
   },
   "c1s": {
     "family": "c1s",
     "model": "SM-N981B",
     "dtb": "exynos990-c1s.dtb",
-    "boot_board": "SRPTB27D009KU"
+    "boot_board": "SRPTB27D009KU",
+    "dtbo_layout": [
+      ["samsung,C1S EUR OPENX 00", 0, 285212672],
+      ["samsung,C1S EUR OPENX 18", 301989888, 301989888],
+      ["samsung,C1S EUR OPENX 19", 318767104, 318767104],
+      ["samsung,C1S EUR OPENX 20", 335544320, 335544320],
+      ["samsung,C1S EUR OPENX 21", 352321536, 352321536],
+      ["samsung,C1S EUR OPENX 22", 369098752, 385875968],
+      ["samsung,C1S EUR OPENX 24", 402653184, 4278190080]
+    ]
   },
   "c1slte": {
     "family": "c1s",
     "model": "SM-N980F",
     "dtb": "exynos990-c1slte.dtb",
     "boot_board": "SRPTC30B009KU",
-    "requires_memory_handoff": true
+    "requires_memory_handoff": true,
+    "dtbo_layout": [
+      ["samsung,C1S EUR OPEN 20", 335544320, 335544320],
+      ["samsung,C1S EUR OPEN 21", 352321536, 352321536],
+      ["samsung,C1S EUR OPEN 22", 369098752, 385875968],
+      ["samsung,C1S EUR OPEN 24", 402653184, 4278190080]
+    ]
   },
   "c2s": {
     "family": "c2s",
     "model": "SM-N986B",
     "dtb": "exynos990-c2s.dtb",
     "boot_board": "SRPTB27C009KU",
-    "requires_memory_handoff": true
+    "requires_memory_handoff": true,
+    "dtbo_layout": [
+      ["samsung,C2S EUR OPENX 00", 0, 251658240],
+      ["samsung,C2S EUR OPENX 16", 268435456, 268435456],
+      ["samsung,C2S EUR OPENX 17", 285212672, 285212672],
+      ["samsung,C2S EUR OPENX 18", 301989888, 301989888],
+      ["samsung,C2S EUR OPENX 19", 318767104, 335544320],
+      ["samsung,C2S EUR OPENX 21", 352321536, 352321536],
+      ["samsung,C2S EUR OPENX 22", 369098752, 369098752],
+      ["samsung,C2S EUR OPENX 23", 385875968, 385875968],
+      ["samsung,C2S EUR OPENX 24", 402653184, 4278190080]
+    ]
   },
   "c2slte": {
     "family": "c2s",
     "model": "SM-N985F",
     "dtb": "exynos990-c2slte.dtb",
     "boot_board": "SRPTC30A009KU",
-    "requires_memory_handoff": true
+    "requires_memory_handoff": true,
+    "dtbo_layout": [
+      ["samsung,C2S EUR OPENX 19", 318767104, 335544320],
+      ["samsung,C2S EUR OPEN 21", 352321536, 352321536],
+      ["samsung,C2S EUR OPEN 22", 369098752, 369098752],
+      ["samsung,C2S EUR OPEN 23", 385875968, 385875968],
+      ["samsung,C2S EUR OPEN 24", 402653184, 4278190080]
+    ]
   }
 }
