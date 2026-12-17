@@ -39,6 +39,7 @@
 #include <asm/cputype.h>
 #include <asm/daifflags.h>
 #include <asm/elf.h>
+#include <asm/exynos990-boot-trace.h>
 #include <asm/cpufeature.h>
 #include <asm/cpu_ops.h>
 #include <asm/kasan.h>
@@ -181,6 +182,7 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
 	 * Pass dt_phys directly.
 	 */
 	if (!early_init_dt_scan(dt_virt, dt_phys)) {
+		exynos990_boot_trace_error(EXYNOS990_TRACE_FDT, dt_phys, size, !!dt_virt, 0);
 		pr_crit("\n"
 			"Error: invalid device tree blob: PA=%pa, VA=%px, size=%d bytes\n"
 			"The dtb must be 8-byte aligned and must not exceed 2 MB in size.\n"
@@ -287,6 +289,7 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	kaslr_init();
 
 	early_fixmap_init();
+	exynos990_boot_trace_init();
 	early_ioremap_init();
 
 	setup_machine_fdt(__fdt_pointer);

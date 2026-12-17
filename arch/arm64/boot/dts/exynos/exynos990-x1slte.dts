@@ -86,8 +86,20 @@
 		reg = <0 0xd0000000 0 0x4000000>;
 		no-map;
 	};
-	debug-low@eb308000 {
-		reg = <0 0xeb308000 0 0x200a000>;
+	ramoops@eb308000 {
+		compatible = "ramoops";
+		reg = <0 0xeb308000 0 0x4000>;
+		record-size = <0x4000>;
+		no-map;
+	};
+
+	boot-trace@eb30c000 {
+		reg = <0 0xeb30c000 0 0x4000>;
+		no-map;
+	};
+
+	debug-low@eb310000 {
+		reg = <0 0xeb310000 0 0x2002000>;
 		no-map;
 	};
 	modem@f0000000 {
@@ -110,10 +122,8 @@
 		reg = <0 0xfd900000 0 0x10000>;
 		no-map;
 	};
-	ramoops@fd910000 {
-		compatible = "ramoops";
+	debug-kernel@fd910000 {
 		reg = <0 0xfd910000 0 0x200000>;
-		console-size = <0x200000>;
 		no-map;
 	};
 	debug-high@fdb10000 {

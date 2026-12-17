@@ -38,6 +38,7 @@
 #include <asm/efi.h>
 #include <asm/esr.h>
 #include <asm/exception.h>
+#include <asm/exynos990-boot-trace.h>
 #include <asm/extable.h>
 #include <asm/insn.h>
 #include <asm/kprobes.h>
@@ -208,6 +209,10 @@ void die(const char *str, struct pt_regs *regs, long err)
 	int ret;
 	unsigned long flags;
 
+#ifdef CONFIG_EXYNOS990_BOOT_TRACE
+	exynos990_boot_trace_error(EXYNOS990_TRACE_FAULT, err, read_sysreg(far_el1),
+				   regs ? regs->pc : 0, 0);
+#endif
 	raw_spin_lock_irqsave(&die_lock, flags);
 
 	oops_enter();

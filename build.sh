@@ -148,10 +148,15 @@ fi
 (cd "$RAMDISK_ROOT" && find . -mindepth 1 -print0 | LC_ALL=C sort -z |
     cpio --null --reproducible -o -H newc -R 0:0 | gzip -n) > "$RAMDISK"
 
+CMDLINE='androidboot.hardware=exynos990 androidboot.boot_devices=13100000.ufs loop.max_part=7 ignore_loglevel'
+if [[ $MODEL == x1slte ]]; then
+    CMDLINE+=' initcall_debug log_buf_len=2M'
+fi
+
 "$MKBOOTIMG" \
     --base 0x10000000 \
     --board "$BOARD" \
-    --cmdline 'androidboot.hardware=exynos990 androidboot.boot_devices=13100000.ufs loop.max_part=7 ignore_loglevel' \
+    --cmdline "$CMDLINE" \
     --dtb "$DTB_IMAGE" \
     --dtb_offset 0x00000000 \
     --hashtype sha1 \

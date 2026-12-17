@@ -23,6 +23,7 @@
 #include <asm/cputype.h>
 #include <asm/el2_setup.h>
 #include <asm/elf.h>
+#include <asm/exynos990-boot-trace.h>
 #include <asm/image.h>
 #include <asm/kernel-pgtable.h>
 #include <asm/kvm_arm.h>
@@ -82,8 +83,28 @@
 	 *  x20        primary_entry() .. __primary_switch()    CPU boot mode
 	 *  x21        primary_entry() .. start_kernel()        FDT pointer passed at boot in x0
 	 */
+	.macro exynos990_boot_mark marker
+#ifdef CONFIG_EXYNOS990_BOOT_TRACE
+	/* Physical addresses can only be used with the MMU off. */
+	cbnz	x19, .Ltrace_skip\@
+	mov_q	x9, EXYNOS990_TRACE_ADDR
+	mov_q	x10, EXYNOS990_TRACE_MAGIC
+	str	wzr, [x9]
+	mov	w11, #4
+	str	w11, [x9, #4]
+	str	w11, [x9, #8]
+	mov_q	x11, \marker
+	str	w11, [x9, #12]
+	dsb	sy
+	str	w10, [x9]
+	dsb	sy
+.Ltrace_skip\@:
+#endif
+	.endm
+
 SYM_CODE_START(primary_entry)
 	bl	record_mmu_state
+	exynos990_boot_mark EXYNOS990_TRACE_ENTRY
 	bl	preserve_boot_args
 
 	adrp	x1, early_init_stack
@@ -127,6 +148,7 @@ SYM_CODE_START(primary_entry)
 	 * the TCR will have been set.
 	 */
 	bl	__cpu_setup			// initialise processor
+	exynos990_boot_mark EXYNOS990_TRACE_PRE_MMU
 	b	__primary_switch
 SYM_CODE_END(primary_entry)
 
