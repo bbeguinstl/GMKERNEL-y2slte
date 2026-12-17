@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Carry the Samsung bootloader arguments into the Sleepyhead r8s FIT boot."""
+"""Prepare the pinned r8s U-Boot build for the Sleepyhead Android FIT."""
 
 import re
 import sys
@@ -18,35 +18,76 @@ source = board / "exynos-mobile.c"
 environment = board / "exynos990-r8s.env"
 
 text = source.read_text()
+anchor = "int misc_init_r(void)\n"
+project_arguments = r'''/*
+ * The Samsung command line contains legacy 4.19 debug options. Preserve
+ * every androidboot property verbatim but keep the command line below
+ * Linux arm64 COMMAND_LINE_SIZE. Set it directly instead of expanding the
+ * previous bootloader string through the U-Boot shell.
+ */
+static int sleepyhead_r8s_bootargs(void)
+{
+	char arguments[2048] = "console=tty0 loglevel=7 panic=5 "
+		"clk_ignore_unused pd_ignore_unused printk.devkmsg=on "
+		"loop.max_part=7 firmware_class.path=/vendor/firmware "
+		"s3c2410_wdt.tmr_atboot=1 s3c2410_wdt.tmr_margin=60";
+	const char *next = exynos_prev_bl_get_bootargs();
+	size_t used = strlen(arguments);
+	unsigned int android_properties = 0;
+
+	if (!next)
+		return -ENOENT;
+
+	while (*next) {
+		const char *start = next;
+		size_t length;
+
+		while (*next && *next != ' ' && *next != '\t')
+			next++;
+		length = next - start;
+		while (*next == ' ' || *next == '\t')
+			next++;
+
+		if (length <= 12 || strncmp(start, "androidboot.", 12))
+			continue;
+		if (length + 1 >= sizeof(arguments) - used)
+			return -E2BIG;
+
+		arguments[used++] = ' ';
+		memcpy(arguments + used, start, length);
+		used += length;
+		android_properties++;
+	}
+
+	if (!android_properties)
+		return -EINVAL;
+
+	arguments[used] = '\0';
+	return env_set("bootargs", arguments);
+}
+
+'''
+text = replace_once(text, anchor, project_arguments + anchor)
 anchor = '\tenv_set("board", board_info->name);\n'
 text = replace_once(text, anchor, anchor + '''
-	if (!strcmp(board_info->name, "r8s")) {
-		const char *bootargs = exynos_prev_bl_get_bootargs();
-
-		if (bootargs && *bootargs)
-			env_set("sleepyhead_sboot_args", bootargs);
-	}
+	if (!strcmp(board_info->name, "r8s") && !sleepyhead_r8s_bootargs())
+		env_set("sleepyhead_android_ready", "yes");
 ''')
 source.write_text(text)
 
 text = environment.read_text()
-for name, level in (("r8s_args", 5), ("r8s_args_rescue", 7)):
-    text, count = re.subn(
-        rf"^{name}=.*$",
-        f"{name}=console=tty0 loglevel={level} panic=5 clk_ignore_unused pd_ignore_unused "
-        "s3c2410_wdt.tmr_atboot=1 s3c2410_wdt.tmr_margin=60 printk.devkmsg=on ",
-        text,
-        flags=re.M,
-    )
+for name in ("r8s_args", "r8s_args_rescue"):
+    text, count = re.subn(rf"^{name}=.*\n", "", text, flags=re.M)
     if count != 1:
         raise ValueError(f"Expected one set of boot arguments for {name}")
     command = '\tsetenv bootargs "${' + name + '}";'
     text = replace_once(text, command,
-        '\tif test -z "${sleepyhead_sboot_args}"; then '
-        'echo Missing Samsung boot arguments; exit; fi;\n'
-        '\tsetenv bootargs "${sleepyhead_sboot_args} ${' + name + '}";')
+        '\tsetenv stdout serial,vidconsole; setenv stderr serial,vidconsole;\n'
+        '\tif test "${sleepyhead_android_ready}" != yes; then '
+        'echo Sleepyhead: invalid Samsung boot arguments; exit; fi;\n'
+        '\techo Sleepyhead: launching Linux 7 from the boot FIT; sleep 2;')
 
 text = replace_once(text, "bootmenu_0=VibeOS=", "bootmenu_0=Sleepyhead Android=")
-text = replace_once(text, "bootmenu_1=Rescue shell (USB)=", "bootmenu_1=Sleepyhead Android (verbose)=")
+text = replace_once(text, "bootmenu_1=Rescue shell (USB)=", "bootmenu_1=Sleepyhead Android (diagnostics)=")
 text = replace_once(text, "bootmenu_2=Lineage Recovery=", "bootmenu_2=Recovery=")
 environment.write_text(text)

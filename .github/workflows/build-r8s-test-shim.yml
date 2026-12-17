@@ -158,10 +158,14 @@ jobs:
           spec.loader.exec_module(packer)
           pair = Path(sys.argv[1])
           packer.validate_boot(
-              (pair / "boot.img").read_bytes(), "SRPTF26B014KU", Path("kernel7/Image").read_bytes()
+              (pair / "boot.img").read_bytes(), "SRPTF26B014KU",
+              Path("kernel7/Image").read_bytes(), codename="r8s"
           )
           packer.validate_dtbo((pair / "dtbo.img").read_bytes(), "r8s")
           PY
+          # The physical BOOT partition is 59 MiB. Zero-fill it like the
+          # reference r8s U-Boot image so no old Android footer survives.
+          truncate -s 61865984 "$artifact/r8s/boot.img"
           install -m 644 kernel7/source-commit "$artifact/"
           (cd "$artifact" && sha256sum r8s/boot.img r8s/dtbo.img source-commit > SHA256SUMS)
 

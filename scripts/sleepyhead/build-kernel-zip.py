@@ -109,7 +109,7 @@ def validate_boot(image, board, common_image, *, codename=None):
         digest.update(image[offset:offset + size])
         digest.update(struct.pack("<I", size))
         offset += (size + page_size - 1) // page_size * page_size
-    require(offset == len(image), "Unexpected boot footer")
+    require(not any(memoryview(image)[offset:]), "Unexpected boot footer")
     require(image[576:596] == digest.digest(), "Invalid boot image section checksum")
     kernel_section = image[page_size:page_size + kernel]
     if kernel_section != common_image:
