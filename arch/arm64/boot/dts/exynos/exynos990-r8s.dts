@@ -1001,6 +1001,11 @@
 
 &ufs_0 {
 	vcc-supply = <&ufs_vcc_reg>;
+	status = "okay";
+};
+
+&ufs_0_phy {
+	status = "okay";
 };
 
 &usbdrd_dwc3 {

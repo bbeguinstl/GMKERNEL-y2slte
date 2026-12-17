@@ -27,7 +27,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y \
-            bc bison device-tree-compiler flex gcc-aarch64-linux-gnu \
+            bc bison device-tree-compiler flex gcc-aarch64-linux-gnu jq \
             libelf-dev libssl-dev make pahole zstd
 
       - name: Compile common kernel, modules and device trees
@@ -35,25 +35,34 @@ jobs:
         run: |
           export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
           build_dir="$RUNNER_TEMP/kernel"
-          devices=(r8s x1s c1s x1slte)
+          manifest=scripts/sleepyhead/exynos990-devices.json
+          targets="$(jq -er 'to_entries[] | select(.value.dtb != null) | [.key, .value.dtb] | @tsv' "$manifest")"
           dtbs=()
-          for device in "${devices[@]}"; do
-            dtbs+=("exynos/exynos990-$device.dtb")
-          done
+          while IFS=$'\t' read -r device dtb; do
+            test -f "arch/arm64/boot/dts/exynos/${dtb%.dtb}.dts"
+            dtbs+=("exynos/$dtb")
+          done <<< "$targets"
 
           make O="$build_dir" r8s_defconfig
-          # The external VibeOS userspace is not required for a compile check.
+          profile=arch/arm64/configs/sleepyhead.config
+          scripts/kconfig/merge_config.sh -m -O "$build_dir" "$build_dir/.config" "$profile"
+          # Android uses an external boot ramdisk. The CI artifact has no userspace.
           scripts/config --file "$build_dir/.config" --set-str INITRAMFS_SOURCE ""
           make O="$build_dir" olddefconfig
           grep -Fx 'CONFIG_INITRAMFS_SOURCE=""' "$build_dir/.config"
+          while IFS= read -r setting; do
+            if [[ "$setting" == CONFIG_* ]] && ! grep -Fxq "$setting" "$build_dir/.config"; then
+              echo "::error file=$profile::Missing setting after olddefconfig: $setting"
+              exit 1
+            fi
+          done < "$profile"
           make O="$build_dir" -j"$(nproc)" Image modules "${dtbs[@]}"
 
           artifact="$GITHUB_WORKSPACE/qualification"
           mkdir -p "$artifact"
           install -m 644 "$build_dir/.config" "$artifact/kernel.config"
           install -m 644 "$build_dir/arch/arm64/boot/Image" "$artifact/"
-          for device in "${devices[@]}"; do
-            dtb="exynos990-$device.dtb"
+          while IFS=$'\t' read -r device dtb; do
             install -m 644 "$build_dir/arch/arm64/boot/dts/exynos/$dtb" "$artifact/"
             compatible="$(fdtget -t s "$artifact/$dtb" / compatible)"
             if [[ "$compatible" != "samsung,$device samsung,exynos990" ]]; then
@@ -61,10 +70,14 @@ jobs:
               exit 1
             fi
             printf '%s: %s\n' "$device" "$(fdtget -t s "$artifact/$dtb" / model)"
+          done <<< "$targets"
+          for node in ufs@13100000 phy@13104000; do
+            test "$(fdtget -t s "$artifact/exynos990-r8s.dtb" "/soc@0/$node" status)" = "okay"
           done
+          install -m 644 "$manifest" "$artifact/devices.json"
           printf '%s\n' "$GITHUB_SHA" > "$artifact/source-commit"
           cd "$artifact"
-          sha256sum Image kernel.config *.dtb source-commit > SHA256SUMS
+          sha256sum Image kernel.config *.dtb devices.json source-commit > SHA256SUMS
 
       - name: Upload compilation evidence
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

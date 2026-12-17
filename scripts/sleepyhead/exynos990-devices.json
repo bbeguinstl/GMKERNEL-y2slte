@@ -1,0 +1,42 @@
+{
+  "r8s": {
+    "model": "SM-G780F",
+    "dtb": "exynos990-r8s.dtb"
+  },
+  "x1s": {
+    "model": "SM-G981B",
+    "dtb": "exynos990-x1s.dtb"
+  },
+  "x1slte": {
+    "model": "SM-G980F",
+    "dtb": "exynos990-x1slte.dtb"
+  },
+  "y2s": {
+    "model": "SM-G986B",
+    "dtb": null
+  },
+  "y2slte": {
+    "model": "SM-G985F",
+    "dtb": null
+  },
+  "z3s": {
+    "model": "SM-G988B",
+    "dtb": null
+  },
+  "c1s": {
+    "model": "SM-N981B",
+    "dtb": "exynos990-c1s.dtb"
+  },
+  "c1slte": {
+    "model": "SM-N980F",
+    "dtb": null
+  },
+  "c2s": {
+    "model": "SM-N986B",
+    "dtb": null
+  },
+  "c2slte": {
+    "model": "SM-N985F",
+    "dtb": null
+  }
+}
