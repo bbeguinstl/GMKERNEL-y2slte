@@ -74,22 +74,17 @@ jobs:
           tail -c +4097 r8s-ubshim.bin | cmp - u-boot.bin
           sha256sum r8s-ubshim.bin u-boot.bin u-boot.source-tree > SHA256SUMS
 
-      - name: Verify the selected kernel qualification
+      - name: Select the latest successful kernel qualification
         id: kernel
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Use the last successful Android compatibility build for the first
-          # boot test while the additional HAL work compiles independently.
-          run_id=50103623160
-          sha=54c92dced9467c5fed3c1b7b8a501cd150edd331
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" |
-            jq -e --arg sha "$sha" '
-              .head_sha == $sha and
-              .head_branch == "exynos990-mainline-7" and
-              .path == ".github/workflows/qualify-exynos990-mainline.yml"
-            ' >/dev/null
-          gh run watch "$run_id" -R "$GITHUB_REPOSITORY" --exit-status --interval 20
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/qualify-exynos990-mainline.yml/runs"
+          qualification="$(gh api --method GET "$endpoint" \
+            -f branch=exynos990-mainline-7 -f status=success -F per_page=1 |
+            jq -er '.workflow_runs[0] | select(.conclusion == "success") | [.id, .head_sha] | @tsv')"
+          read -r run_id sha <<< "$qualification"
+          [[ "$run_id" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]]
           printf 'run_id=%s\nsha=%s\n' "$run_id" "$sha" >> "$GITHUB_OUTPUT"
 
       - name: Download the qualified Linux 7 kernel and DTB
