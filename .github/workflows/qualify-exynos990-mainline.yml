@@ -1,0 +1,75 @@
+name: Exynos 990 kernel 7 qualification
+
+on:
+  push:
+    branches: [exynos990-mainline-7]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exynos990-mainline-7
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile kernel and available Exynos 990 device trees
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install cross-compiler and build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y \
+            bc bison device-tree-compiler flex gcc-aarch64-linux-gnu \
+            libelf-dev libssl-dev make pahole zstd
+
+      - name: Compile common kernel, modules and device trees
+        shell: bash
+        run: |
+          export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+          build_dir="$RUNNER_TEMP/kernel"
+          devices=(r8s x1s c1s x1slte)
+          dtbs=()
+          for device in "${devices[@]}"; do
+            dtbs+=("exynos/exynos990-$device.dtb")
+          done
+
+          make O="$build_dir" r8s_defconfig
+          # The external VibeOS userspace is not required for a compile check.
+          scripts/config --file "$build_dir/.config" --set-str INITRAMFS_SOURCE ""
+          make O="$build_dir" olddefconfig
+          grep -Fx 'CONFIG_INITRAMFS_SOURCE=""' "$build_dir/.config"
+          make O="$build_dir" -j"$(nproc)" Image modules "${dtbs[@]}"
+
+          artifact="$GITHUB_WORKSPACE/qualification"
+          mkdir -p "$artifact"
+          install -m 644 "$build_dir/.config" "$artifact/kernel.config"
+          install -m 644 "$build_dir/arch/arm64/boot/Image" "$artifact/"
+          for device in "${devices[@]}"; do
+            dtb="exynos990-$device.dtb"
+            install -m 644 "$build_dir/arch/arm64/boot/dts/exynos/$dtb" "$artifact/"
+            compatible="$(fdtget -t s "$artifact/$dtb" / compatible)"
+            if [[ "$compatible" != "samsung,$device samsung,exynos990" ]]; then
+              echo "::error file=$dtb::Unexpected compatible: $compatible"
+              exit 1
+            fi
+            printf '%s: %s\n' "$device" "$(fdtget -t s "$artifact/$dtb" / model)"
+          done
+          printf '%s\n' "$GITHUB_SHA" > "$artifact/source-commit"
+          cd "$artifact"
+          sha256sum Image kernel.config *.dtb source-commit > SHA256SUMS
+
+      - name: Upload compilation evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: exynos990-kernel7-compile-only
+          path: qualification/
+          if-no-files-found: error
+          retention-days: 14

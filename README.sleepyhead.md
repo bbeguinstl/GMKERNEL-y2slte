@@ -1,0 +1,20 @@
+# Sleepyhead · Exynos 990 kernel 7
+
+Esta branch começa na revisão `1999b8dfb7baf1c0550b85204c51dcd59af83863` do [pulpoff/linux-r8s](https://github.com/pulpoff/linux-r8s/tree/1999b8dfb7baf1c0550b85204c51dcd59af83863). O Linux 7.2.15 é a referência inicial de hardware. A série 7.2 encerrou manutenção, então a versão de distribuição precisa de uma série 7.x mantida e de nova qualificação.
+
+A compilação do GitHub usa o perfil do r8s para compilar o kernel ARM64, seus módulos e os DTBs Exynos 990 disponíveis. O workflow desativa apenas o uso do initramfs externo do VibeOS para esse teste. O artefato contém Image, DTBs, configuração, commit e checksums. Seu uso é a inspeção do resultado da compilação.
+
+| Aparelho | Estado inicial |
+| --- | --- |
+| r8s · Galaxy S20 FE Exynos | DT dedicado. Primeiro alvo para testar com a ROM Sleepyhead. |
+| x1s · Galaxy S20 5G Exynos | DT presente. Hardware ainda precisa de validação no aparelho. |
+| y2s · Galaxy S20+ Exynos | DT próprio pendente nesta árvore. |
+| z3s · Galaxy S20 Ultra Exynos | DT próprio pendente nesta árvore. |
+| c1s · Galaxy Note20 Exynos | DT presente. Hardware ainda precisa de validação no aparelho. |
+| c2s · Galaxy Note20 Ultra Exynos | DT próprio pendente nesta árvore. |
+| x1slte · Galaxy S20 4G Exynos | DT adicional presente e validado pelo mesmo workflow. |
+| y2slte, c1slte e c2slte | Variantes Exynos com configurações próprias no kernel 4.19. DTs dedicados pendentes no kernel 7. |
+
+Os DTs compartilham a descrição do Exynos 990 em `arch/arm64/boot/dts/exynos/exynos990.dtsi`. Cada placa tem seu próprio modelo e suas ligações de painel, toque, alimentação e rádio. O r8q usa Snapdragon SM8250 e fica fora dos alvos.
+
+A qualificação da ROM começa pelo boot do Android com ramdisk, UFS, ADB e SELinux enforcing. Depois compara tela a 120 Hz, GPU, Wi-Fi, SIM, dados móveis, chamadas e IMS, GPS, sensores, áudio, câmeras, Bluetooth, NFC, biometria, USB, carga e suspensão. O 4.19 em uso no r8s é a referência funcional para essa comparação.
