@@ -1,0 +1,114 @@
+name: Build the Samsung bootloader tables for Exynos 990
+
+on:
+  push:
+    branches: [exynos990-mainline-7]
+    paths:
+      - .github/workflows/build-exynos990-outer-dt.yml
+      - scripts/sleepyhead/exynos990-devices.json
+
+permissions:
+  contents: read
+
+jobs:
+  tables:
+    name: Build and verify Samsung DTB and DTBO pairs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the package verifier
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: sleepyhead
+          persist-credentials: false
+      - name: Checkout the original Samsung board recipes
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: a9dc6ff0cf9b0f852ccd420ff5319737d4e0d8ab
+          path: samsung
+          persist-credentials: false
+      - name: Install device-tree build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y \
+            bc bison device-tree-compiler flex jq libelf-dev libssl-dev make
+      - name: Compile the original tables for each Samsung model
+        working-directory: samsung
+        shell: bash
+        run: |
+          clang="$PWD/toolchain/clang_14"
+          bash toolchain/prepare_clang.sh "$clang"
+          export PATH="$clang/bin:$PATH"
+          artifact="$GITHUB_WORKSPACE/samsung-outer-dt"
+          manifest="$GITHUB_WORKSPACE/sleepyhead/scripts/sleepyhead/exynos990-devices.json"
+          args=(LLVM=1 LLVM_IAS=1 ARCH=arm64 O=out)
+          targets="$(jq -er 'keys[]' "$manifest")"
+          while IFS= read -r board; do
+            [[ "$board" =~ ^[a-z0-9]+$ ]]
+            mkdir -p "$artifact/$board"
+            make "${args[@]}" exynos9830_defconfig "$board.config"
+            make "${args[@]}" -j"$(nproc)" dtbs
+            outer=build/dtconfigs/exynos9830.cfg
+            if [[ "$board" == r8s ]]; then
+              outer=build/dtconfigs/exynos9830-r8s.cfg
+            fi
+            toolchain/mkdtimg cfg_create "$artifact/$board/dtb.img" "$outer" \
+              -d out/arch/arm64/boot/dts/exynos
+            toolchain/mkdtimg cfg_create "$artifact/$board/dtbo.img" "build/dtconfigs/$board.cfg" \
+              -d out/arch/arm64/boot/dts/samsung
+          done <<< "$targets"
+          git rev-parse HEAD > "$artifact/samsung-source-commit"
+      - name: Check each revision and apply each overlay to the original outer DT
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from importlib.util import module_from_spec, spec_from_file_location
+          from pathlib import Path
+          import os
+          import struct
+          import subprocess
+          from tempfile import TemporaryDirectory
+
+          spec = spec_from_file_location("packer", "sleepyhead/scripts/sleepyhead/build-kernel-zip.py")
+          packer = module_from_spec(spec)
+          spec.loader.exec_module(packer)
+
+          def table_entries(image):
+              magic, total, header, stride, count, entries, page, version = struct.unpack_from(">8I", image)
+              packer.require(magic == 0xd7b7ab1e and total <= len(image) and header == stride == 32,
+                             "Invalid Samsung table header")
+              packer.require(count > 0 and page in (2048, 4096) and version == 0, "Invalid Samsung table")
+              first = entries + stride * count
+              packer.require(header <= entries < first <= total, "Invalid Samsung table range")
+              for index in range(count):
+                  size, offset = struct.unpack_from(">2I", image, entries + index * stride)
+                  packer.require(first <= offset <= total and 40 <= size <= total - offset,
+                                 "Invalid Samsung table entry")
+                  yield image[offset:offset + size]
+
+          artifact = Path("samsung-outer-dt")
+          for device in sorted(artifact.iterdir()):
+              if not device.is_dir():
+                  continue
+              outer = list(table_entries((device / "dtb.img").read_bytes()))
+              overlays = (device / "dtbo.img").read_bytes()
+              packer.validate_dtbo(overlays, device.name)
+              packer.require(len(outer) == 1, "Expected a single original Samsung base DT")
+              with TemporaryDirectory() as directory:
+                  base, overlay, output = [Path(directory) / name for name in ("base.dtb", "overlay.dtbo", "merged.dtb")]
+                  base.write_bytes(outer[0])
+                  for revision, dtbo in enumerate(table_entries(overlays), 1):
+                      overlay.write_bytes(dtbo)
+                      subprocess.run(["fdtoverlay", "-i", str(base), "-o", str(output), str(overlay)],
+                                     check=True)
+                      print(f"{device.name}: overlay {revision} applies")
+          (artifact / "packaging-source-commit").write_text(os.environ["GITHUB_SHA"] + "\n")
+          PY
+          (cd samsung-outer-dt && sha256sum */dtb.img */dtbo.img *-source-commit > SHA256SUMS)
+      - name: Upload the verified Samsung tables
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sleepyhead-exynos990-samsung-outer-dt
+          path: samsung-outer-dt/
+          if-no-files-found: error
+          retention-days: 14
