@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0
+
+# Samsung bootloader resolves DTBO fixups against the base DTB.
+DTC_FLAGS_exynos990-x1slte += -@
 subdir-y += axis
 subdir-y += google
 
