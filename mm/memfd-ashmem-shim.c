@@ -22,10 +22,15 @@
 
 static const char *get_memfd_name(struct file *file)
 {
-	/* This pointer is always valid, so no need to check if it's NULL. */
-	const char *file_name = file->f_path.dentry->d_name.name;
+	struct dentry *dentry = file->f_path.dentry;
+	const char *file_name;
 
-	if (file_name != strstr(file_name, MEMFD_PREFIX))
+	/* memfd uses an anonymous dentry whose name cannot be renamed. */
+	if (!IS_ROOT(dentry) || !d_unhashed(dentry))
+		return NULL;
+
+	file_name = dentry->d_name.name;
+	if (strncmp(file_name, MEMFD_PREFIX, MEMFD_PREFIX_LEN))
 		return NULL;
 
 	return file_name;
@@ -111,7 +116,7 @@ static long set_prot_mask(struct file *file, unsigned long prot)
 
 /*
  * memfd_ashmem_shim_ioctl - ioctl handler for ashmem commands
- * @file: The shmem file.
+ * @file: The memfd file.
  * @cmd: The ioctl command.
  * @arg: The argument for the ioctl command.
  *
@@ -125,6 +130,9 @@ long memfd_ashmem_shim_ioctl(struct file *file, unsigned int cmd, unsigned long 
 {
 	long ret = -ENOTTY;
 	unsigned long inode_nr;
+
+	if (!get_memfd_name(file))
+		return -ENOTTY;
 
 	switch (cmd) {
 	/*

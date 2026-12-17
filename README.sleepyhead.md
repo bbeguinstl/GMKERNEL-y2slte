@@ -20,3 +20,17 @@ Os DTs compartilham a descrição do Exynos 990 em `arch/arm64/boot/dts/exynos/e
 A qualificação da ROM começa pelo boot do Android com ramdisk, UFS, ADB e SELinux enforcing. Depois compara tela a 120 Hz, GPU, Wi-Fi, SIM, dados móveis, chamadas e IMS, GPS, sensores, áudio, câmeras, Bluetooth, NFC, biometria, USB, carga e suspensão. O 4.19 em uso no r8s é a referência funcional para essa comparação.
 
 O DTB r8s habilita os dois nós UFS que a imagem de produção do VibeOS já ligava. No ColorOS de referência, raiz, vendor, product e odm são EROFS, /data é F2FS e /metadata é ext4. O próximo passo de boot requer empacotar o ramdisk Sleepyhead e validar o mapa de partições. A configuração de criptografia de disco e o acesso a /data ainda precisam de validação com o Android da ROM.
+
+## Compatibilidade de userspace Android
+
+O perfil Sleepyhead ativa os eventos USB do Android e o shim de ioctls de
+ashmem para memfd. O shim é ligado a `shmem`, sem depender do driver
+`ASHMEM_C`. O port ainda precisa confirmar que o init da ROM seleciona
+memfd antes de iniciar os serviços que consomem memória compartilhada.
+A compilação desses patches sozinha não comprova a inicialização.
+
+O port do VibeOS inicia o 7.2.15 pelo U-Boot e passa um FIT no campo de
+ramdisk do boot.img. No r8s com Sleepyhead #10, o ramdisk desse campo
+contém o init Android e o fstab.exynos990. O empacotamento para Sleepyhead
+precisa estabelecer como entregar o DT do 7.2.15 e o ramdisk Android,
+preservando a seleção de placa e o retorno ao boot 4.19.
