@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
+/*
+ * Samsung Galaxy S20+ (y2slte/SM-G985F).
+ * Initial board wiring. The bootloader must supply the live memory map.
+ */
+
+/dts-v1/;
+#include "exynos990-hubble-canvas-common.dtsi"
+
+/ {
+	model = "Samsung Galaxy S20+";
+	compatible = "samsung,y2slte", "samsung,exynos990";
+};

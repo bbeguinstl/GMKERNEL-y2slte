@@ -13,10 +13,17 @@ exemplo, usa DTBs distintos para 4G e 5G, com mapas de RAM diferentes.
 | --- | --- | --- |
 | r8s · Galaxy S20 FE | SM-G780F | Presente. Primeiro alvo de boot Android. |
 | x1s · Galaxy S20 | SM-G980F e SM-G981B | Presentes para 4G e 5G. |
-| y2s · Galaxy S20+ | SM-G985F e SM-G986B | Pendente. |
-| z3s · Galaxy S20 Ultra | SM-G988B | Pendente. Há um [port Debian 6.12 com BCM4375](https://github.com/Bentlybro/z3s-mainline-linux). |
-| c1s · Galaxy Note20 | SM-N980F e SM-N981B | Presente para SM-N981B. SM-N980F pendente. |
-| c2s · Galaxy Note20 Ultra | SM-N985F e SM-N986B | Pendente. Há uma [árvore experimental 7.3 para SM-N986B](https://github.com/omnipha/linux-samsung-s20-note20-exynos990). |
+| y2s · Galaxy S20+ | SM-G985F e SM-G986B | Descrições iniciais de placa e UFS. |
+| z3s · Galaxy S20 Ultra | SM-G988B | UFS e geometria inicial do framebuffer, conferidas no [port Debian 6.12](https://github.com/Bentlybro/z3s-mainline-linux/blob/572e7892ff651a50e84b4078f460bc8d6bb20210/kernel/dts/exynos990-z3s.dts). |
+| c1s · Galaxy Note20 | SM-N980F e SM-N981B | DT do SM-N981B existente. Descrição inicial para SM-N980F. |
+| c2s · Galaxy Note20 Ultra | SM-N985F e SM-N986B | Descrições iniciais com UFS e geometria de framebuffer do [port experimental do SM-N986B](https://github.com/omnipha/linux-samsung-s20-note20-exynos990/blob/bf0ac55b1284cdd12771e2e18fa101f79615c8da/arch/arm64/boot/dts/exynos/exynos990-c2s.dts). |
+
+Os seis DTs novos dependem de um carregador que passe a RAM utilizável
+e preserve as reservas de firmware do aparelho real. O framebuffer de
+transição fica desativado até conferir o scanout entregue pelo bootloader.
+Tela nativa, toque, rádio e demais periféricos dessas variantes precisam
+de integração própria. O ZIP de distribuição deve aguardar a validação
+do boot em cada modelo.
 
 Os DTs compartilham a descrição do Exynos 990 em `arch/arm64/boot/dts/exynos/exynos990.dtsi`. Cada placa tem seu próprio modelo e suas ligações de painel, toque, alimentação e rádio. O r8q usa Snapdragon SM8250 e fica fora dos alvos.
 

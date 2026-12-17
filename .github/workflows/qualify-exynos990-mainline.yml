@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: exynos990-mainline-7
+  group: exynos990-mainline-7-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -80,6 +80,15 @@ jobs:
             if [[ "$compatible" != "samsung,$device samsung,exynos990" ]]; then
               echo "::error file=$dtb::Unexpected compatible: $compatible"
               exit 1
+            fi
+            if jq -e --arg code "$device" '.[$code].requires_memory_handoff == true' "$manifest" >/dev/null; then
+              for node in ufs@13100000 phy@13104000 usb@10e00000; do
+                test "$(fdtget -t s "$artifact/$dtb" "/soc@0/$node" status)" = "okay"
+              done
+              if fdtget -l "$artifact/$dtb" / | grep -Eq '^memory(@.*)?$'; then
+                echo "::error file=$dtb::Experimental board must take its memory map from the loader"
+                exit 1
+              fi
             fi
             printf '%s: %s\n' "$device" "$(fdtget -t s "$artifact/$dtb" / model)"
           done <<< "$targets"

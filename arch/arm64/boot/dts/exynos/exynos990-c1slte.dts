@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
+/*
+ * Samsung Galaxy Note20 (c1slte/SM-N980F).
+ * Initial board wiring. The bootloader must supply the live memory map.
+ */
+
+/dts-v1/;
+#include "exynos990-hubble-canvas-common.dtsi"
+
+/ {
+	model = "Samsung Galaxy Note20";
+	compatible = "samsung,c1slte", "samsung,exynos990";
+
+	/* The loader can enable this only when the live scanout matches. */
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
+		framebuffer@f1000000 {
+			compatible = "simple-framebuffer";
+			reg = <0 0xf1000000 (1080 * 2400 * 4)>;
+			width = <1080>;
+			height = <2400>;
+			stride = <(1080 * 4)>;
+			format = "a8r8g8b8";
+			status = "disabled";
+		};
+	};
+};

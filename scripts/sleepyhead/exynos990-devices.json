@@ -20,20 +20,23 @@
   "y2s": {
     "family": "y2s",
     "model": "SM-G986B",
-    "dtb": null,
-    "boot_board": "SRPSG12A018KU"
+    "dtb": "exynos990-y2s.dtb",
+    "boot_board": "SRPSG12A018KU",
+    "requires_memory_handoff": true
   },
   "y2slte": {
     "family": "y2s",
     "model": "SM-G985F",
-    "dtb": null,
-    "boot_board": "SRPSJ28A018KU"
+    "dtb": "exynos990-y2slte.dtb",
+    "boot_board": "SRPSJ28A018KU",
+    "requires_memory_handoff": true
   },
   "z3s": {
     "family": "z3s",
     "model": "SM-G988B",
-    "dtb": null,
-    "boot_board": "SRPSI19B018KU"
+    "dtb": "exynos990-z3s.dtb",
+    "boot_board": "SRPSI19B018KU",
+    "requires_memory_handoff": true
   },
   "c1s": {
     "family": "c1s",
@@ -44,19 +47,22 @@
   "c1slte": {
     "family": "c1s",
     "model": "SM-N980F",
-    "dtb": null,
-    "boot_board": "SRPTC30B009KU"
+    "dtb": "exynos990-c1slte.dtb",
+    "boot_board": "SRPTC30B009KU",
+    "requires_memory_handoff": true
   },
   "c2s": {
     "family": "c2s",
     "model": "SM-N986B",
-    "dtb": null,
-    "boot_board": "SRPTB27C009KU"
+    "dtb": "exynos990-c2s.dtb",
+    "boot_board": "SRPTB27C009KU",
+    "requires_memory_handoff": true
   },
   "c2slte": {
     "family": "c2s",
     "model": "SM-N985F",
-    "dtb": null,
-    "boot_board": "SRPTC30A009KU"
+    "dtb": "exynos990-c2slte.dtb",
+    "boot_board": "SRPTC30A009KU",
+    "requires_memory_handoff": true
   }
 }
