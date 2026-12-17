@@ -29,8 +29,7 @@
     "dtb": "exynos990-x1slte.dtb",
     "boot_board": "SRPSJ28B018KU",
     "dtbo_layout": [
-      ["samsung,X1SLTE EUR OPEN 00", 0, 335544320],
-      ["samsung,X1SLTE EUR OPEN 21", 352321536, 4278190080]
+      ["samsung,X1SLTE mainline", 0, 4278190080]
     ]
   },
   "y2s": {
