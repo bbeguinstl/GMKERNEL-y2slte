@@ -1,0 +1,31 @@
+name: Stage the Sleepyhead r8s Wi-Fi firmware
+
+on:
+  push:
+    branches: [exynos990-mainline-7]
+    paths:
+      - .github/workflows/stage-r8s-wifi.yml
+      - scripts/sleepyhead/stage-r8s-wifi.sh
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Fetch and verify the pinned QCA6390 firmware
+        run: |
+          bash scripts/sleepyhead/stage-r8s-wifi.sh r8s-wifi-firmware
+          (cd r8s-wifi-firmware && sha256sum -c SHA256SUMS)
+      - name: Upload the verified files and notices
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: r8s-qca6390-firmware
+          path: r8s-wifi-firmware/
+          if-no-files-found: error
+          retention-days: 14
