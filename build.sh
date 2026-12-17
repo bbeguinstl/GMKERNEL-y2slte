@@ -6,11 +6,11 @@ usage() {
 Usage: ./build.sh [options]
 
 Options:
-  -m, --model MODEL   Device codename from scripts/sleepyhead/exynos990-devices.json (default: x1slte)
-  -p, --pairs DIR     Directory containing one boot.img/dtbo.img pair per device
-  -z, --zip FILE      Output recovery ZIP (requires --pairs)
-  -j, --jobs N        Parallel build jobs (default: nproc)
-  -h, --help          Show this help
+  -m, --model MODEL          Device codename (default: x1slte)
+  -o, --output FILE          Recovery ZIP path
+  -j, --jobs N               Parallel build jobs (default: nproc)
+  --no-zip                   Build boot.img/dtbo.img without creating the ZIP
+  -h, --help                 Show this help
 EOF
 }
 
@@ -21,7 +21,6 @@ die() {
 
 ROOT=$(cd -- "$(dirname -- "$0")" && pwd)
 MODEL=x1slte
-PAIRS=
 ZIP=
 JOBS=$(nproc)
 
@@ -32,12 +31,7 @@ while (($#)); do
             MODEL=$2
             shift 2
             ;;
-        -p|--pairs)
-            (($# >= 2)) || die "$1 requires a value"
-            PAIRS=$2
-            shift 2
-            ;;
-        -z|--zip)
+        -o|--output)
             (($# >= 2)) || die "$1 requires a value"
             ZIP=$2
             shift 2
@@ -46,6 +40,10 @@ while (($#)); do
             (($# >= 2)) || die "$1 requires a value"
             JOBS=$2
             shift 2
+            ;;
+        --no-zip)
+            ZIP=-
+            shift
             ;;
         -h|--help)
             usage
@@ -59,11 +57,16 @@ while (($#)); do
 done
 
 [[ $JOBS =~ ^[1-9][0-9]*$ ]] || die "jobs must be a positive integer"
-[[ -z $ZIP || -n $PAIRS ]] || die "--zip requires --pairs"
-[[ -z $PAIRS || -d $PAIRS ]] || die "pairs directory not found: $PAIRS"
+[[ -x $ROOT/toolchain/mkbootimg ]] ||
+    die "mkbootimg not found: $ROOT/toolchain/mkbootimg"
+[[ -x $ROOT/toolchain/mkdtimg ]] ||
+    die "mkdtimg not found: $ROOT/toolchain/mkdtimg"
+[[ -d $ROOT/build/ramdisk ]] ||
+    die "ramdisk not found: $ROOT/build/ramdisk"
 
 MANIFEST=$ROOT/scripts/sleepyhead/exynos990-devices.json
-DTB=$(python3 - "$MANIFEST" "$MODEL" <<'PY'
+read -r DTB BOARD <<EOF
+$(python3 - "$MANIFEST" "$MODEL" <<'PY'
 import json
 import sys
 
@@ -71,25 +74,43 @@ manifest, model = sys.argv[1:]
 with open(manifest, encoding="utf-8") as stream:
     devices = json.load(stream)
 try:
-    print(devices[model]["dtb"])
+    device = devices[model]
 except KeyError:
     raise SystemExit(f"unknown model: {model}")
+print(device["dtb"], device["boot_board"])
 PY
-) || exit 1
+)
+EOF
+
 MODEL_CONFIG=$ROOT/arch/arm64/configs/$MODEL.config
 [[ -f $MODEL_CONFIG ]] || die "model config not found: $MODEL_CONFIG"
+[[ -f $ROOT/build/dtbo/$MODEL.img ]] ||
+    die "DTBO image not found for $MODEL: $ROOT/build/dtbo/$MODEL.img"
 
 BUILD_DIR=$ROOT/build/out/$MODEL
 IMAGE=$BUILD_DIR/Image
 DTB_PATH=$BUILD_DIR/$DTB
-CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}
+DTB_IMAGE=$BUILD_DIR/dtb.img
+DTBO_IMAGE=$BUILD_DIR/dtbo.img
+RAMDISK=$BUILD_DIR/ramdisk.cpio.gz
+BOOT=$BUILD_DIR/boot.img
+PAIR_DIR=$BUILD_DIR/pairs/$MODEL
+if [[ -z $ZIP ]]; then
+    ZIP=$BUILD_DIR/Sleepyhead-Exynos990-$MODEL.zip
+fi
 
+MKBOOTIMG=$ROOT/toolchain/mkbootimg
+MKDTIMG=$ROOT/toolchain/mkdtimg
+if [[ ! -v CROSS_COMPILE || -z $CROSS_COMPILE ]]; then
+    CROSS_COMPILE=aarch64-linux-gnu-
+fi
 make_args=(make -C "$ROOT" O="$BUILD_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE")
 
 printf 'Building %s (%s)\n' "$MODEL" "$DTB"
 "${make_args[@]}" exynos9830_defconfig
 "$ROOT/scripts/kconfig/merge_config.sh" -m -O "$BUILD_DIR" \
     "$BUILD_DIR/.config" "$MODEL_CONFIG" "$ROOT/arch/arm64/configs/sleepyhead.config"
+# Android userspace is supplied by the stock ramdisk below.
 "$ROOT/scripts/config" --file "$BUILD_DIR/.config" --set-str INITRAMFS_SOURCE ""
 "${make_args[@]}" olddefconfig
 "${make_args[@]}" -j"$JOBS" Image "exynos/$DTB"
@@ -98,14 +119,58 @@ install -Dm644 "$BUILD_DIR/arch/arm64/boot/Image" "$IMAGE"
 install -Dm644 "$BUILD_DIR/arch/arm64/boot/dts/exynos/$DTB" "$DTB_PATH"
 install -Dm644 "$BUILD_DIR/.config" "$BUILD_DIR/kernel.config"
 
-printf 'Image: %s\n' "$IMAGE"
-printf 'DTB: %s\n' "$DTB_PATH"
+{
+    printf '%s\n' "$DTB"
+    printf '  custom0=0x00000000\n'
+    printf '  custom1=0xffffffff\n'
+} > "$BUILD_DIR/dtb.cfg"
+"$MKDTIMG" cfg_create "$DTB_IMAGE" "$BUILD_DIR/dtb.cfg" \
+    -d "$BUILD_DIR"
 
-if [[ -n $ZIP || -n $PAIRS ]]; then
-    [[ -n $PAIRS ]] || die "--zip requires --pairs"
-    [[ -d $PAIRS ]] || die "pairs directory not found: $PAIRS"
-    ZIP=${ZIP:-$BUILD_DIR/Sleepyhead-Exynos990-$MODEL.zip}
+install -Dm644 "$ROOT/build/dtbo/$MODEL.img" "$DTBO_IMAGE"
+
+RAMDISK_ROOT=$BUILD_DIR/ramdisk
+rm -rf "$RAMDISK_ROOT"
+mkdir -p "$RAMDISK_ROOT"
+cp -a "$ROOT/build/ramdisk/." "$RAMDISK_ROOT/"
+if [[ -f $RAMDISK_ROOT/fstab.exynos990 ]]; then
+    # Do not format or repair partitions during early mainline bring-up.
+    sed -i -e 's/,formattable//g' -e 's/,check\(,\|$\)/\1/g' \
+        "$RAMDISK_ROOT/fstab.exynos990"
+fi
+(cd "$RAMDISK_ROOT" && find . -mindepth 1 -print0 | LC_ALL=C sort -z |
+    cpio --null --reproducible -o -H newc -R 0:0 | gzip -n) > "$RAMDISK"
+
+"$MKBOOTIMG" \
+    --base 0x10000000 \
+    --board "$BOARD" \
+    --cmdline 'androidboot.hardware=exynos990 loop.max_part=7' \
+    --dtb "$DTB_IMAGE" \
+    --dtb_offset 0x00000000 \
+    --hashtype sha1 \
+    --header_version 2 \
+    --kernel "$IMAGE" \
+    --kernel_offset 0x00008000 \
+    --os_patch_level 2026-05 \
+    --os_version 16.0.0 \
+    --pagesize 2048 \
+    --ramdisk "$RAMDISK" \
+    --ramdisk_offset 0x01000000 \
+    --second_offset 0xF0000000 \
+    --tags_offset 0x00000100 \
+    -o "$BOOT"
+
+printf 'Image: %s\nDTB: %s\nDTBO: %s\nBoot: %s\n' \
+    "$IMAGE" "$DTB_PATH" "$DTBO_IMAGE" "$BOOT"
+
+if [[ $ZIP != - ]]; then
+    rm -rf "$PAIR_DIR"
+    mkdir -p "$PAIR_DIR"
+    install -m644 "$BOOT" "$PAIR_DIR/boot.img"
+    install -m644 "$DTBO_IMAGE" "$PAIR_DIR/dtbo.img"
     mkdir -p "$(dirname -- "$ZIP")"
-    python3 "$ROOT/scripts/sleepyhead/build-kernel-zip.py" "$PAIRS" "$IMAGE" "$ZIP"
+    rm -f "$ZIP"
+    python3 "$ROOT/scripts/sleepyhead/build-kernel-zip.py" \
+        --model "$MODEL" "$BUILD_DIR/pairs" "$IMAGE" "$ZIP"
     printf 'ZIP: %s\n' "$ZIP"
 fi

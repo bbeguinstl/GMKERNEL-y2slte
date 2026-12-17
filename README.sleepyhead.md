@@ -39,18 +39,18 @@ ashmem para memfd. O shim é ligado a `shmem`, sem depender do driver
 memfd antes de iniciar os serviços que consomem memória compartilhada.
 A compilação desses patches sozinha não comprova a inicialização.
 
-O port do VibeOS inicia o 7.2.15 pelo U-Boot e passa um FIT no campo de
-ramdisk do boot.img. No r8s com Sleepyhead #10, o ramdisk desse campo
-contém o init Android e o fstab.exynos990. O empacotamento para Sleepyhead
-precisa estabelecer como entregar o DT do 7.2.15 e o ramdisk Android,
-preservando a seleção de placa e o retorno ao boot 4.19.
+O script `build.sh -m x1slte` compila o `Image` e o DTB Linux 7, gera o
+`boot.img` Android v2 usando os utilitários e assets versionados em
+`toolchain/` e `build/`, e cria um ZIP instalável para o modelo selecionado.
+O fluxo ainda usa o boot direto do `Image`; a integração posterior do shim/FIT
+permanece separada.
 
 ## ZIP unificado de recuperação
 
-`scripts/sleepyhead/build-kernel-zip.py PARES Image Sleepyhead-Exynos990.zip`
-recebe o Image validado do GitHub e um par `boot.img` + `dtbo.img` por modelo.
-O mesmo Image deve estar dentro de todos os boots. Cada par fica em
-`PARES/<codinome>/`. O script falha se algum par do catálogo estiver ausente,
+`build.sh` gera um ZIP por modelo em `build/out/<codinome>/`. O helper
+`scripts/sleepyhead/build-kernel-zip.py` também aceita `--model` para empacotar
+um par `boot.img` + `dtbo.img` específico; sem essa opção continua aceitando
+um catálogo completo em `PARES/<codinome>/`. O script falha se algum par estiver ausente,
 se o cabeçalho Samsung indicar outra placa ou se o DTBO indicar outro aparelho.
 
 O instalador identifica o aparelho pelo bootloader, confere o modelo Samsung

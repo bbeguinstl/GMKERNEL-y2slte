@@ -93,7 +93,11 @@ Changes on top of 7.2.15
 Building
 ========
 
-    ./build.sh -m r8s
+    ./build.sh -m x1slte
+
+The build script compiles the selected Linux 7 kernel and DTB, then uses the
+versioned tools and Android assets under `toolchain/` and `build/` to write
+`build/out/<model>/boot.img`, `dtbo.img` and a flashable ZIP.
 
 UFS is `status = "disabled"` in `exynos990-r8s.dts` for now, so a kernel that is only being
 tried cannot touch the phone's storage; enable `ufs@13100000` and `phy@13104000` (for example
@@ -103,7 +107,8 @@ to mount it.
 The initramfs and the device tree of a release
 ----------------------------------------------
 
-`exynos9830_defconfig` plus `r8s.config` builds the initramfs into the kernel (the S20 FE S-Boot only starts a kernel that carries it):
+The release build supplies the Android ramdisk from the versioned
+`build/ramdisk/` tree instead of embedding it in the Linux 7 kernel:
 `CONFIG_INITRAMFS_SOURCE="initramfs/root initramfs/extra.list"`, relative to the **build directory** (`O=`), with
 the files given to root. That tree is made by [VibeOS](https://github.com/pulpoff/vibeos)'s
 [`image/s20/build-initramfs.sh`](https://github.com/pulpoff/vibeos/blob/ec120ee4eff535609d776cc3867494b15e6172a7/image/s20/build-initramfs.sh)

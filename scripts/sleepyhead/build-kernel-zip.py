@@ -157,8 +157,11 @@ def add_entry(archive, name, contents, permission=0o644):
     archive.writestr(entry, contents, compress_type=ZIP_DEFLATED, compresslevel=6)
 
 
-def build(pairs, image, output):
+def build(pairs, image, output, selected=None):
     devices = json.loads(MAP.read_text())
+    if selected is not None:
+        require(selected in devices, f"Unknown device: {selected}")
+        devices = {selected: devices[selected]}
     absent = [code for code in devices if any(
         not (pairs / code / filename).is_file() for filename in ("boot.img", "dtbo.img")
     )]
@@ -184,7 +187,10 @@ def build(pairs, image, output):
                 for code, device in devices.items():
                     boot = (pairs / code / "boot.img").read_bytes()
                     dtbo = (pairs / code / "dtbo.img").read_bytes()
-                    validate_boot(boot, device["boot_board"], common_image, codename=code)
+                    validate_boot(
+                        boot, device["boot_board"], common_image,
+                        codename=None if selected is not None else code,
+                    )
                     validate_dtbo(dtbo, code)
                     directory = f"files/{code}"
                     add_entry(archive, f"{directory}/boot.img", boot)
@@ -200,12 +206,13 @@ def build(pairs, image, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", help="Package only this device instead of the complete catalog")
     parser.add_argument("pairs", type=Path, help="Directory with a boot and DTBO pair per device")
     parser.add_argument("image", type=Path, help="Qualified shared Linux 7 Image")
     parser.add_argument("output", type=Path, help="New recovery ZIP")
     args = parser.parse_args()
     try:
-        build(args.pairs, args.image, args.output)
+        build(args.pairs, args.image, args.output, args.model)
     except (EOFError, OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
 

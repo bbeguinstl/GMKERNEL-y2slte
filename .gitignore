@@ -64,6 +64,8 @@ modules.order
 #
 # Top-level generic files
 #
+/out/
+/build/out/
 /linux
 /modules-only.symvers
 /vmlinux
