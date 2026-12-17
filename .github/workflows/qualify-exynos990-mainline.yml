@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - README.sleepyhead.md
       - scripts/sleepyhead/build-kernel-zip.py
+      - scripts/sleepyhead/stage-modules.py
       - scripts/sleepyhead/recovery-update-binary
       - scripts/sleepyhead/exynos990-devices.json
       - arch/arm64/boot/dts/exynos/exynos990*

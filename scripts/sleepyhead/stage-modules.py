@@ -31,6 +31,23 @@ def main():
     built_in = {
         module_name(path) for path in (args.installed / "modules.builtin").read_text().splitlines()
     }
+    softdeps = {}
+    softdep_file = args.installed / "modules.softdep"
+    if softdep_file.is_file():
+        for line in softdep_file.read_text().splitlines():
+            fields = line.split("#", 1)[0].split()
+            if not fields:
+                continue
+            if len(fields) < 4 or fields[0] != "softdep" or fields[2] not in ("pre:", "post:"):
+                parser.error(f"Invalid soft dependency: {line}")
+            name = module_name(fields[1])
+            softdeps.setdefault(name, {"pre:": [], "post:": []})
+            for field in fields[2:]:
+                if field in ("pre:", "post:"):
+                    phase = field
+                elif module_name(field) in dependencies:
+                    softdeps[name][phase].append(module_name(field))
+
     requested = [
         module_name(line.split("#", 1)[0].strip())
         for line in args.listing.read_text().splitlines()
@@ -48,6 +65,8 @@ def main():
         module, children = dependencies[name]
         packed[name] = (module, children)
         queue.extend(module_name(child) for child in children)
+        for phase in softdeps.get(name, {}).values():
+            queue.extend(phase)
 
     args.output.mkdir(parents=True, exist_ok=False)
     for module, _ in packed.values():
@@ -61,6 +80,13 @@ def main():
             deps = (Path(packed[module_name(child)][0]).name for child in children
                     if module_name(child) not in built_in)
             result.write(f"{Path(module).name}: {' '.join(deps)}".rstrip() + "\n")
+    with (args.output / "modules.softdep").open("w") as result:
+        for name in sorted(packed.keys() & softdeps.keys()):
+            fields = [f"{phase} {' '.join(children)}" for phase, children in softdeps[name].items()
+                      if children]
+            if fields:
+                result.write(f"softdep {name} {' '.join(fields)}\n")
+
     with (args.output / "modules.alias").open("w") as result:
         for line in (args.installed / "modules.alias").read_text().splitlines():
             fields = line.split()
