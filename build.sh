@@ -92,14 +92,15 @@ for dtbo in "${DTBO_FILES[@]}"; do
     DTBO_TARGETS+=("samsung/$dtbo")
 done
 
+KERNEL_OUT=$ROOT/out
 BUILD_DIR=$ROOT/build/out/$MODEL
 IMAGE=$BUILD_DIR/Image
 DTB_PATH=$BUILD_DIR/$DTB
 DTB_IMAGE=$BUILD_DIR/dtb.img
 DTBO_IMAGE=$BUILD_DIR/dtbo.img
-RAMDISK=$BUILD_DIR/ramdisk.cpio.gz
+RAMDISK=$KERNEL_OUT/ramdisk.cpio.gz
 BOOT=$BUILD_DIR/boot.img
-PAIR_DIR=$BUILD_DIR/pairs/$MODEL
+PAIR_DIR=$KERNEL_OUT/pairs/$MODEL
 if [[ -z $ZIP ]]; then
     ZIP=$BUILD_DIR/Sleepyhead-Exynos990-$MODEL.zip
 fi
@@ -109,34 +110,33 @@ MKDTIMG=$ROOT/toolchain/mkdtimg
 if [[ ! -v CROSS_COMPILE || -z $CROSS_COMPILE ]]; then
     CROSS_COMPILE=aarch64-linux-gnu-
 fi
-make_args=(make -C "$ROOT" O="$BUILD_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE")
+make_args=(make -C "$ROOT" O="$KERNEL_OUT" ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE")
 
 printf 'Building %s (%s)\n' "$MODEL" "$DTB"
 "${make_args[@]}" exynos9830_defconfig
-"$ROOT/scripts/kconfig/merge_config.sh" -m -O "$BUILD_DIR" \
-    "$BUILD_DIR/.config" "$MODEL_CONFIG" "$ROOT/arch/arm64/configs/sleepyhead.config"
+"$ROOT/scripts/kconfig/merge_config.sh" -m -O "$KERNEL_OUT" \
+    "$KERNEL_OUT/.config" "$MODEL_CONFIG" "$ROOT/arch/arm64/configs/sleepyhead.config"
 # Android userspace is supplied by the stock ramdisk below.
-"$ROOT/scripts/config" --file "$BUILD_DIR/.config" --set-str INITRAMFS_SOURCE ""
+"$ROOT/scripts/config" --file "$KERNEL_OUT/.config" --set-str INITRAMFS_SOURCE ""
 "${make_args[@]}" olddefconfig
 "${make_args[@]}" -j"$JOBS" Image "exynos/$DTB" "${DTBO_TARGETS[@]}"
 
-install -Dm644 "$BUILD_DIR/arch/arm64/boot/Image" "$IMAGE"
-install -Dm644 "$BUILD_DIR/arch/arm64/boot/dts/exynos/$DTB" "$DTB_PATH"
-install -Dm644 "$BUILD_DIR/.config" "$BUILD_DIR/kernel.config"
+install -Dm644 "$KERNEL_OUT/arch/arm64/boot/Image" "$IMAGE"
+install -Dm644 "$KERNEL_OUT/arch/arm64/boot/dts/exynos/$DTB" "$DTB_PATH"
 
 {
     printf '%s\n' "$DTB"
     printf '  custom0=0x00000000\n'
     printf '  custom1=0xffffffff\n'
-} > "$BUILD_DIR/dtb.cfg"
-"$MKDTIMG" cfg_create "$DTB_IMAGE" "$BUILD_DIR/dtb.cfg" \
-    -d "$BUILD_DIR"
-DTBO_BUILD_DIR=$BUILD_DIR/arch/arm64/boot/dts/samsung
+} > "$KERNEL_OUT/dtb.cfg"
+"$MKDTIMG" cfg_create "$DTB_IMAGE" "$KERNEL_OUT/dtb.cfg" \
+    -d "$KERNEL_OUT/arch/arm64/boot/dts/exynos"
+DTBO_BUILD_DIR=$KERNEL_OUT/arch/arm64/boot/dts/samsung
 "$MKDTIMG" cfg_create "$DTBO_IMAGE" "$DTBO_CONFIG" \
     -d "$DTBO_BUILD_DIR"
 
 
-RAMDISK_ROOT=$BUILD_DIR/ramdisk
+RAMDISK_ROOT=$KERNEL_OUT/ramdisk
 rm -rf "$RAMDISK_ROOT"
 mkdir -p "$RAMDISK_ROOT"
 cp -a "$ROOT/build/ramdisk/." "$RAMDISK_ROOT/"
@@ -178,6 +178,6 @@ if [[ $ZIP != - ]]; then
     mkdir -p "$(dirname -- "$ZIP")"
     rm -f "$ZIP"
     python3 "$ROOT/scripts/sleepyhead/build-kernel-zip.py" \
-        --model "$MODEL" "$BUILD_DIR/pairs" "$IMAGE" "$ZIP"
+        --model "$MODEL" "$KERNEL_OUT/pairs" "$IMAGE" "$ZIP"
     printf 'ZIP: %s\n' "$ZIP"
 fi

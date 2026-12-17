@@ -40,8 +40,9 @@ memfd antes de iniciar os serviços que consomem memória compartilhada.
 A compilação desses patches sozinha não comprova a inicialização.
 
 O script `build.sh -m x1slte` compila o `Image`, o DTB e os fontes DTBO
-do modelo em `arch/arm64/boot/dts/samsung`, gera o `boot.img` Android v2 usando os
-utilitários e assets versionados em `toolchain/` e `build/`, e cria um ZIP instalável.
+do modelo em `arch/arm64/boot/dts/samsung` dentro de `out/`. Os arquivos `Image`,
+DTB, `dtb.img`, `dtbo.img`, `boot.img` e o ZIP ficam em `build/out/<codinome>/`.
+O `boot.img` Android v2 usa os utilitários e assets versionados em `toolchain/` e `build/`.
 O fluxo ainda usa o boot direto do `Image`; a integração posterior do shim/FIT
 permanece separada.
 
@@ -62,7 +63,7 @@ O instalador só abre os blocos `boot` e `dtbo`.
 
 Antes de distribuir, cada par precisa inicializar a ROM Sleepyhead no modelo
 correspondente e passar pela qualificação de periféricos. O artefato
-`exynos990-kernel7-compile-only` contém o Image e os DTBs de compilação.
+`exynos990-kernel7-compile-only` contém o Image e os DTBs de compilação gerados em `out/`.
 
 ## Dependências dos HALs Android
 
