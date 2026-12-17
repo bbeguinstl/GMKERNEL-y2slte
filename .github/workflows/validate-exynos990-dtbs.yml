@@ -1,0 +1,75 @@
+name: Validate Sleepyhead Exynos 990 device trees
+
+on:
+  push:
+    branches: [exynos990-mainline-7]
+    paths:
+      - .github/workflows/validate-exynos990-dtbs.yml
+      - scripts/sleepyhead/exynos990-devices.json
+      - arch/arm64/boot/dts/exynos/exynos990*
+      - include/dt-bindings/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sleepyhead-exynos990-dtbs
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install the device-tree compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y device-tree-compiler
+      - name: Compile and inspect the DTB for each model
+        shell: bash
+        run: |
+          manifest=scripts/sleepyhead/exynos990-devices.json
+          target_dir=arch/arm64/boot/dts/exynos
+          artifact="$GITHUB_WORKSPACE/device-trees"
+          mkdir "$artifact"
+          targets="$(jq -er 'to_entries[] | [.key, .value.dtb, (.value.requires_memory_handoff // false)] | @tsv' "$manifest")"
+          while IFS=$'\t' read -r code dtb needs_memory; do
+            src="$target_dir/${dtb%.dtb}.dts"
+            test -s "$src"
+            gcc -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I include "$src" |
+              dtc -I dts -O dtb -@ -o "$artifact/$dtb" -
+            test "$(fdtget -t s "$artifact/$dtb" / compatible)" = "samsung,$code samsung,exynos990"
+            if [[ "$needs_memory" == true || "$code" == r8s ]]; then
+              for node in ufs@13100000 phy@13104000 usb@10e00000; do
+                test "$(fdtget -t s "$artifact/$dtb" "/soc@0/$node" status)" = okay
+              done
+            fi
+            if [[ "$needs_memory" == true ]]; then
+              root_nodes="$(fdtget -l "$artifact/$dtb" /)"
+              if grep -Eq '^memory(@.*)?$' <<< "$root_nodes"; then
+                echo "::error file=$src::Use the live bootloader memory map for this board"
+                exit 1
+              fi
+              if grep -Fxq chosen <<< "$root_nodes"; then
+                for node in $(fdtget -l "$artifact/$dtb" /chosen); do
+                  if [[ "$node" == framebuffer@* ]]; then
+                    test "$(fdtget -t s "$artifact/$dtb" "/chosen/$node" status)" = disabled
+                  fi
+                done
+              fi
+            fi
+            printf '%s %s\n' "$code" "$(fdtget -t s "$artifact/$dtb" / model)"
+          done <<< "$targets"
+          install -m 644 "$manifest" "$artifact/devices.json"
+          printf '%s\n' "$GITHUB_SHA" > "$artifact/source-commit"
+          (cd "$artifact" && sha256sum ./*.dtb devices.json source-commit > SHA256SUMS)
+      - name: Upload the compiled device trees
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sleepyhead-exynos990-dtbs
+          path: device-trees/
+          if-no-files-found: error
+          retention-days: 14

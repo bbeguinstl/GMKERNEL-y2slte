@@ -8,6 +8,8 @@ on:
       - scripts/sleepyhead/build-kernel-zip.py
       - scripts/sleepyhead/recovery-update-binary
       - scripts/sleepyhead/exynos990-devices.json
+      - arch/arm64/boot/dts/exynos/exynos990*
+      - .github/workflows/validate-exynos990-dtbs.yml
       - .github/workflows/build-r8s-test-shim.yml
       - scripts/sleepyhead/prepare-android-shim.py
       - scripts/sleepyhead/r8s-android.its
