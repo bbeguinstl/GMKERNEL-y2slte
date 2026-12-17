@@ -3,6 +3,10 @@ name: Exynos 990 kernel 7 qualification
 on:
   push:
     branches: [exynos990-mainline-7]
+    paths-ignore:
+      - README.sleepyhead.md
+      - .github/workflows/build-r8s-test-shim.yml
+      - .github/workflows/qualify-exynos990-mainline.yml
   workflow_dispatch:
 
 permissions:
