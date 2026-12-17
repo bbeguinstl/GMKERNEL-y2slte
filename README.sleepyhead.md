@@ -4,16 +4,19 @@ Esta branch começa na revisão `1999b8dfb7baf1c0550b85204c51dcd59af83863` do [p
 
 A compilação do GitHub aplica `arch/arm64/configs/sleepyhead.config` ao perfil do r8s. O CI confere que BinderFS, EROFS, F2FS e o controlador UFS continuam embutidos após a resolução do Kconfig. A lista de DTBs vem de `scripts/sleepyhead/exynos990-devices.json`, que associa cada placa ao modelo comercial. A imagem de compilação usa initramfs interno vazio. Image, DTBs, configuração e checksums servem para inspeção da build.
 
-| Aparelho | Estado inicial |
-| --- | --- |
-| r8s · Galaxy S20 FE Exynos | DT dedicado. Primeiro alvo para testar com a ROM Sleepyhead. |
-| x1s · Galaxy S20 5G Exynos | DT presente. Hardware ainda precisa de validação no aparelho. |
-| y2s · Galaxy S20+ Exynos | DT próprio pendente nesta árvore. |
-| z3s · Galaxy S20 Ultra Exynos | DT próprio pendente. Há um [port Debian 6.12 com BCM4375](https://github.com/Bentlybro/z3s-mainline-linux). |
-| c1s · Galaxy Note20 Exynos | DT presente. Hardware ainda precisa de validação no aparelho. |
-| c2s · Galaxy Note20 Ultra Exynos | DT próprio pendente. Há uma [árvore experimental 7.3 para SM-N986B](https://github.com/omnipha/linux-samsung-s20-note20-exynos990). |
-| x1slte · Galaxy S20 4G Exynos | DT adicional presente e incluído no workflow. |
-| y2slte, c1slte e c2slte | Variantes Exynos com configurações próprias no kernel 4.19. DTs dedicados pendentes no kernel 7. |
+O Studio e o catálogo OTA agrupam os aparelhos em seis famílias. O manifesto
+do kernel lista também a placa de cada modelo comercial dentro da família.
+A contagem de DTBs depende das variantes de hardware. A família x1s, por
+exemplo, usa DTBs distintos para 4G e 5G, com mapas de RAM diferentes.
+
+| Família | Modelos | Estado dos DTBs |
+| --- | --- | --- |
+| r8s · Galaxy S20 FE | SM-G780F | Presente. Primeiro alvo de boot Android. |
+| x1s · Galaxy S20 | SM-G980F e SM-G981B | Presentes para 4G e 5G. |
+| y2s · Galaxy S20+ | SM-G985F e SM-G986B | Pendente. |
+| z3s · Galaxy S20 Ultra | SM-G988B | Pendente. Há um [port Debian 6.12 com BCM4375](https://github.com/Bentlybro/z3s-mainline-linux). |
+| c1s · Galaxy Note20 | SM-N980F e SM-N981B | Presente para SM-N981B. SM-N980F pendente. |
+| c2s · Galaxy Note20 Ultra | SM-N985F e SM-N986B | Pendente. Há uma [árvore experimental 7.3 para SM-N986B](https://github.com/omnipha/linux-samsung-s20-note20-exynos990). |
 
 Os DTs compartilham a descrição do Exynos 990 em `arch/arm64/boot/dts/exynos/exynos990.dtsi`. Cada placa tem seu próprio modelo e suas ligações de painel, toque, alimentação e rádio. O r8q usa Snapdragon SM8250 e fica fora dos alvos.
 
