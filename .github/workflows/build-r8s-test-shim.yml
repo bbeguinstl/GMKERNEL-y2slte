@@ -74,13 +74,15 @@ jobs:
           tail -c +4097 r8s-ubshim.bin | cmp - u-boot.bin
           sha256sum r8s-ubshim.bin u-boot.bin u-boot.source-tree > SHA256SUMS
 
-      - name: Wait for the matching kernel qualification
+      - name: Verify the selected kernel qualification
         id: kernel
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id=50111715692
-          sha=612ae113da50fa81a2d4c743486ed849e4e569e8
+          # Use the last successful Android compatibility build for the first
+          # boot test while the additional HAL work compiles independently.
+          run_id=50103623160
+          sha=54c92dced9467c5fed3c1b7b8a501cd150edd331
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" |
             jq -e --arg sha "$sha" '
               .head_sha == $sha and

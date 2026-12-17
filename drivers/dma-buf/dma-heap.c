@@ -293,7 +293,8 @@ static long dma_heap_ioctl(struct file *file, unsigned int ucmd,
 
 	switch (kcmd) {
 	case DMA_HEAP_IOCTL_ALLOC:
-		dmabuf = dma_heap_allocate(file->private_data, kdata);
+		dmabuf = dma_heap_allocate(file->private_data,
+					    (struct dma_heap_allocation_data *)kdata);
 
 		if (IS_ERR(dmabuf)) {
 			ret = PTR_ERR(dmabuf);
