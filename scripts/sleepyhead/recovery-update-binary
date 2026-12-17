@@ -1,0 +1,126 @@
+#!/sbin/sh
+# Executed by the recovery with the standard update-binary arguments.
+set -eu
+
+ui() {
+    printf 'ui_print %s\nui_print\n' "$*" >&3
+}
+
+die() {
+    ui "$*"
+    exit 1
+}
+
+[ "$#" -eq 3 ] || exit 1
+case "$2" in ''|*[!0-9]*) exit 1 ;; esac
+exec 3>"/proc/self/fd/$2"
+archive=$3
+work=$(mktemp -d /tmp/sleepyhead-kernel.XXXXXXXX) || die "Could not allocate recovery workspace."
+cleanup() {
+    rm -f -- "$work/boot.img" "$work/dtbo.img" "$work/SHA256SUMS" "$work/devices.tsv" \
+        "$work/readback" "$work/previous-boot" "$work/previous-dtbo"
+    rmdir -- "$work"
+}
+trap cleanup EXIT
+
+case "$(getprop ro.boot.hardware)" in
+    exynos990|exynos9830|universal9830) ;;
+    *) die "This package requires Exynos 990 recovery." ;;
+esac
+
+# The physical bootloader identifies Samsung hardware even when the ROM
+# reports the product model of its donor. Cross-check the recovery model
+# when it identifies a Samsung device.
+loader=$(getprop ro.boot.bootloader)
+case "$loader" in ''|*[!A-Z0-9]*) die "Invalid Samsung bootloader identity." ;; esac
+model=$(getprop ro.product.model)
+model=${model%/DS}
+model=${model%/DSN}
+
+unzip -p "$archive" files/devices.tsv > "$work/devices.tsv" ||
+    die "Missing package device map."
+board=
+while read -r code expected prefix; do
+    case "$loader" in
+        "$prefix"*)
+            case "$model" in
+                SM-*) [ "$model" = "$expected" ] ||
+                    die "Recovery model and bootloader disagree." ;;
+            esac
+            board=$code
+            break
+            ;;
+    esac
+done < "$work/devices.tsv"
+[ -n "$board" ] || die "No verified kernel package for this model."
+case "$board" in ''|*[!a-z0-9]*) die "Invalid board in device map." ;; esac
+
+boot=/dev/block/by-name/boot
+dtbo=/dev/block/by-name/dtbo
+[ -b "$boot" ] && [ -b "$dtbo" ] || die "Boot and DTBO partitions must both be present."
+[ "$(readlink -f "$boot")" != "$(readlink -f "$dtbo")" ] ||
+    die "Boot and DTBO must be distinct partitions."
+
+for entry in boot.img dtbo.img SHA256SUMS; do
+    unzip -p "$archive" "files/$board/$entry" > "$work/$entry" ||
+        die "Incomplete package for $board."
+done
+(cd "$work" && sha256sum -c SHA256SUMS >/dev/null) ||
+    die "The images did not pass SHA-256."
+
+boot_size=$(wc -c < "$work/boot.img")
+dtbo_size=$(wc -c < "$work/dtbo.img")
+boot_capacity=$(blockdev --getsize64 "$boot") || die "Could not read Boot capacity."
+dtbo_capacity=$(blockdev --getsize64 "$dtbo") || die "Could not read DTBO capacity."
+[ "$boot_size" -gt 0 ] && [ "$boot_size" -le "$boot_capacity" ] ||
+    die "Boot image does not fit."
+[ "$dtbo_size" -gt 0 ] && [ "$dtbo_size" -le "$dtbo_capacity" ] ||
+    die "DTBO image does not fit."
+
+# Verify read-back support before writing. Retain the existing partitions
+# in recovery memory until both new images pass read-back.
+dd if="$boot" of="$work/previous-boot" bs=1048576 2>/dev/null ||
+    die "Could not back up Boot."
+dd if="$dtbo" of="$work/previous-dtbo" bs=1048576 2>/dev/null ||
+    die "Could not back up DTBO."
+[ "$(wc -c < "$work/previous-boot")" -eq "$boot_capacity" ] &&
+    [ "$(wc -c < "$work/previous-dtbo")" -eq "$dtbo_capacity" ] ||
+    die "Partition backup length mismatch."
+
+matches() {
+    head -c "$2" "$1" > "$work/readback" && cmp -s "$work/readback" "$3"
+}
+
+matches "$boot" "$boot_capacity" "$work/previous-boot" &&
+    matches "$dtbo" "$dtbo_capacity" "$work/previous-dtbo" ||
+    die "Could not verify the partition backups."
+
+write_partition() {
+    dd if="$1" of="$2" bs=1048576 conv=notrunc 2>/dev/null && sync
+}
+
+ui "Sleepyhead kernel 7 · $board"
+if write_partition "$work/boot.img" "$boot" &&
+    matches "$boot" "$boot_size" "$work/boot.img" &&
+    write_partition "$work/dtbo.img" "$dtbo" &&
+    matches "$dtbo" "$dtbo_size" "$work/dtbo.img"; then
+    ui "Boot and DTBO verified."
+    exit 0
+fi
+
+ui "Installation failed. Restoring the previous images."
+boot_restored=no
+dtbo_restored=no
+if write_partition "$work/previous-boot" "$boot" &&
+    matches "$boot" "$boot_capacity" "$work/previous-boot"; then
+    boot_restored=yes
+fi
+if write_partition "$work/previous-dtbo" "$dtbo" &&
+    matches "$dtbo" "$dtbo_capacity" "$work/previous-dtbo"; then
+    dtbo_restored=yes
+fi
+if [ "$boot_restored" = yes ] && [ "$dtbo_restored" = yes ]; then
+    die "Both previous images restored. Installation aborted."
+fi
+trap - EXIT
+die "Rollback incomplete. Stay in recovery. Backup paths: $work/previous-boot and $work/previous-dtbo."

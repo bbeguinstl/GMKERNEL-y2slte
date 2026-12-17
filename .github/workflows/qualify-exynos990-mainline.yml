@@ -5,6 +5,9 @@ on:
     branches: [exynos990-mainline-7]
     paths-ignore:
       - README.sleepyhead.md
+      - scripts/sleepyhead/build-kernel-zip.py
+      - scripts/sleepyhead/recovery-update-binary
+      - scripts/sleepyhead/exynos990-devices.json
       - .github/workflows/build-r8s-test-shim.yml
       - .github/workflows/qualify-exynos990-mainline.yml
   workflow_dispatch:

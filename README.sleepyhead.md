@@ -34,3 +34,22 @@ ramdisk do boot.img. No r8s com Sleepyhead #10, o ramdisk desse campo
 contém o init Android e o fstab.exynos990. O empacotamento para Sleepyhead
 precisa estabelecer como entregar o DT do 7.2.15 e o ramdisk Android,
 preservando a seleção de placa e o retorno ao boot 4.19.
+
+## ZIP unificado de recuperação
+
+`scripts/sleepyhead/build-kernel-zip.py PARES Image Sleepyhead-Exynos990.zip`
+recebe o Image validado do GitHub e um par `boot.img` + `dtbo.img` por modelo.
+O mesmo Image deve estar dentro de todos os boots. Cada par fica em
+`PARES/<codinome>/`. O script falha se algum par do catálogo estiver ausente,
+se o cabeçalho Samsung indicar outra placa ou se o DTBO indicar outro aparelho.
+
+O instalador identifica o aparelho pelo bootloader, confere o modelo Samsung
+informado pelo recovery quando disponível, extrai apenas o par correspondente
+e verifica os hashes e tamanhos antes de escrever. Durante a instalação
+mantém as duas partições anteriores no armazenamento temporário do recovery,
+confere o que gravou e tenta restaurar ambas se alguma escrita falhar.
+O instalador só abre os blocos `boot` e `dtbo`.
+
+Antes de distribuir, cada par precisa inicializar a ROM Sleepyhead no modelo
+correspondente e passar pela qualificação de periféricos. O artefato
+`exynos990-kernel7-compile-only` contém o Image e os DTBs de compilação.
