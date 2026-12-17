@@ -84,8 +84,13 @@ EOF
 
 MODEL_CONFIG=$ROOT/arch/arm64/configs/$MODEL.config
 [[ -f $MODEL_CONFIG ]] || die "model config not found: $MODEL_CONFIG"
-[[ -f $ROOT/build/dtbo/$MODEL.img ]] ||
-    die "DTBO image not found for $MODEL: $ROOT/build/dtbo/$MODEL.img"
+DTBO_CONFIG=$ROOT/build/dtconfigs/$MODEL.cfg
+[[ -f $DTBO_CONFIG ]] || die "DTBO config not found: $DTBO_CONFIG"
+mapfile -t DTBO_FILES < <(awk '/^[^[:space:]#].*\.dtbo(\r)?$/ { sub(/\r$/, "", $1); print $1 }' "$DTBO_CONFIG")
+DTBO_TARGETS=()
+for dtbo in "${DTBO_FILES[@]}"; do
+    DTBO_TARGETS+=("samsung/$dtbo")
+done
 
 BUILD_DIR=$ROOT/build/out/$MODEL
 IMAGE=$BUILD_DIR/Image
@@ -113,7 +118,7 @@ printf 'Building %s (%s)\n' "$MODEL" "$DTB"
 # Android userspace is supplied by the stock ramdisk below.
 "$ROOT/scripts/config" --file "$BUILD_DIR/.config" --set-str INITRAMFS_SOURCE ""
 "${make_args[@]}" olddefconfig
-"${make_args[@]}" -j"$JOBS" Image "exynos/$DTB"
+"${make_args[@]}" -j"$JOBS" Image "exynos/$DTB" "${DTBO_TARGETS[@]}"
 
 install -Dm644 "$BUILD_DIR/arch/arm64/boot/Image" "$IMAGE"
 install -Dm644 "$BUILD_DIR/arch/arm64/boot/dts/exynos/$DTB" "$DTB_PATH"
@@ -126,8 +131,10 @@ install -Dm644 "$BUILD_DIR/.config" "$BUILD_DIR/kernel.config"
 } > "$BUILD_DIR/dtb.cfg"
 "$MKDTIMG" cfg_create "$DTB_IMAGE" "$BUILD_DIR/dtb.cfg" \
     -d "$BUILD_DIR"
+DTBO_BUILD_DIR=$BUILD_DIR/arch/arm64/boot/dts/samsung
+"$MKDTIMG" cfg_create "$DTBO_IMAGE" "$DTBO_CONFIG" \
+    -d "$DTBO_BUILD_DIR"
 
-install -Dm644 "$ROOT/build/dtbo/$MODEL.img" "$DTBO_IMAGE"
 
 RAMDISK_ROOT=$BUILD_DIR/ramdisk
 rm -rf "$RAMDISK_ROOT"

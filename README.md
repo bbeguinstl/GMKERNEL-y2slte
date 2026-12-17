@@ -95,9 +95,8 @@ Building
 
     ./build.sh -m x1slte
 
-The build script compiles the selected Linux 7 kernel and DTB, then uses the
-versioned tools and Android assets under `toolchain/` and `build/` to write
-`build/out/<model>/boot.img`, `dtbo.img` and a flashable ZIP.
+The build script compiles the selected Linux 7 kernel and DTB, compiles the model DTBO sources from arch/arm64/boot/dts/samsung, then uses the versioned tools and Android assets under toolchain/ and build/ to write
+build/out/<model>/boot.img, dtbo.img and a flashable ZIP.
 
 UFS is `status = "disabled"` in `exynos990-r8s.dts` for now, so a kernel that is only being
 tried cannot touch the phone's storage; enable `ufs@13100000` and `phy@13104000` (for example

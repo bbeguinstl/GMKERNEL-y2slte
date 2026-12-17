@@ -39,9 +39,9 @@ ashmem para memfd. O shim é ligado a `shmem`, sem depender do driver
 memfd antes de iniciar os serviços que consomem memória compartilhada.
 A compilação desses patches sozinha não comprova a inicialização.
 
-O script `build.sh -m x1slte` compila o `Image` e o DTB Linux 7, gera o
-`boot.img` Android v2 usando os utilitários e assets versionados em
-`toolchain/` e `build/`, e cria um ZIP instalável para o modelo selecionado.
+O script `build.sh -m x1slte` compila o `Image`, o DTB e os fontes DTBO
+do modelo em `arch/arm64/boot/dts/samsung`, gera o `boot.img` Android v2 usando os
+utilitários e assets versionados em `toolchain/` e `build/`, e cria um ZIP instalável.
 O fluxo ainda usa o boot direto do `Image`; a integração posterior do shim/FIT
 permanece separada.
 
