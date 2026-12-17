@@ -151,7 +151,7 @@ fi
 "$MKBOOTIMG" \
     --base 0x10000000 \
     --board "$BOARD" \
-    --cmdline 'androidboot.hardware=exynos990 loop.max_part=7' \
+    --cmdline 'androidboot.hardware=exynos990 androidboot.boot_devices=13100000.ufs loop.max_part=7 ignore_loglevel' \
     --dtb "$DTB_IMAGE" \
     --dtb_offset 0x00000000 \
     --hashtype sha1 \

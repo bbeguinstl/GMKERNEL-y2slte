@@ -26,3 +26,106 @@
 		      <0x8 0x80000000 0x1 0x7ec00000>;
 	};
 };
+
+/ {
+	/* The stock and 5.15 trees use GPG1-0 for UFS VCC. */
+	ufs_vcc: regulator-ufs-vcc {
+		compatible = "regulator-fixed";
+		regulator-name = "ufs-vcc";
+		gpio = <&gpg1 0 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+};
+
+&ufs_0 {
+	vcc-supply = <&ufs_vcc>;
+	status = "okay";
+};
+
+&ufs_0_phy {
+	status = "okay";
+};
+
+&gpu {
+	status = "okay";
+};
+
+/* Fixed firmware carve-outs from the x1slte recovery FDT and stock 5.15 rmem. */
+&{/reserved-memory} {
+	debug-magic@80000000 {
+		reg = <0 0x80000000 0 0x2000>;
+		no-map;
+	};
+	debug-next@91200000 {
+		reg = <0 0x91200000 0 0x1000000>;
+		no-map;
+	};
+	secure-camera@96000000 {
+		reg = <0 0x96000000 0 0x3200000>;
+		no-map;
+	};
+	el3mon@bab00000 {
+		reg = <0 0xbab00000 0 0x5500000>;
+		no-map;
+	};
+	el2-code@c1400000 {
+		reg = <0 0xc1400000 0 0x200000>;
+		no-map;
+	};
+	s2mpu@c1800000 {
+		reg = <0 0xc1800000 0 0x300000>;
+		no-map;
+	};
+	seclog@c3000000 {
+		reg = <0 0xc3000000 0 0x80000>;
+		no-map;
+	};
+	modem@d0000000 {
+		reg = <0 0xd0000000 0 0x4000000>;
+		no-map;
+	};
+	debug-low@eb308000 {
+		reg = <0 0xeb308000 0 0x200a000>;
+		no-map;
+	};
+	modem@f0000000 {
+		reg = <0 0xf0000000 0 0x800000>;
+		no-map;
+	};
+	audio-pci@f4200000 {
+		reg = <0 0xf4200000 0 0x800000>;
+		no-map;
+	};
+	modem-msi@f6200000 {
+		reg = <0 0xf6200000 0 0x1000>;
+		no-map;
+	};
+	wifi-msi@f7200000 {
+		reg = <0 0xf7200000 0 0x1000>;
+		no-map;
+	};
+	debug-header@fd900000 {
+		reg = <0 0xfd900000 0 0x10000>;
+		no-map;
+	};
+	ramoops@fd910000 {
+		compatible = "ramoops";
+		reg = <0 0xfd910000 0 0x200000>;
+		console-size = <0x200000>;
+		no-map;
+	};
+	debug-high@fdb10000 {
+		reg = <0 0xfdb10000 0 0x24f0000>;
+		no-map;
+	};
+	debug-rdx@880000000 {
+		reg = <0x8 0x80000000 0 0xad00000>;
+		no-map;
+	};
+	el2-earlymem@9fec00000 {
+		reg = <0x9 0xfec00000 0 0x1400000>;
+		no-map;
+	};
+};
