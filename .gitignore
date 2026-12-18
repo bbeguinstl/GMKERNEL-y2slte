@@ -196,3 +196,6 @@ sphinx_*/
 
 # bc language scripts (not LLVM bitcode)
 !kernel/time/timeconst.bc
+
+# Local x1slte bring-up notes
+/X1SLTE_PORT_NOTES.md
