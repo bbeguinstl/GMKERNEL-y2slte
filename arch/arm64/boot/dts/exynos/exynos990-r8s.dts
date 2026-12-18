@@ -211,6 +211,13 @@
 		};
 	};
 
+	/* TEEgris v4 event and panic interrupts from the Samsung r8s board. */
+	teegris {
+		compatible = "samsung,teegris";
+		interrupts = <GIC_SPI 222 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 223 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
 	/* the camera flash, lit only as a torch: up to 225 mA, stock's continuous level */
 	led-controller {
 		compatible = "richtek,rt8547";
