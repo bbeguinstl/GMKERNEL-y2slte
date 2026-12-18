@@ -119,6 +119,7 @@ static struct dma_buf *dma_heap_allocate(struct dma_heap *heap,
  * distinct from cached system allocations.
  */
 #define EXYNOS_ION_FLAG_CACHED	BIT(0)
+#define EXYNOS_ION_FLAG_PROTECTED	BIT(4)
 
 struct exynos_ion_alloc {
 	__u64 len;
@@ -191,7 +192,12 @@ static long exynos_ion_allocate(void __user *arg, struct dma_heap *heap)
 		return -EFAULT;
 	if (ion.unused || !ion.len || ion.len > SIZE_MAX - (PAGE_SIZE - 1))
 		return -EINVAL;
-	if (!(ion.heap_id_mask & BIT(0)) || ion.flags != EXYNOS_ION_FLAG_CACHED)
+	/*
+	 * Mali gralloc asks for ION_FLAG_MAY_HWRENDER (0x40) without CACHED.
+	 * shortcut: uncached requests get the cached system heap (mainline has
+	 * no uncached one); add one if CPU-written buffers show stale data.
+	 */
+	if (!(ion.heap_id_mask & BIT(0)) || ion.flags & EXYNOS_ION_FLAG_PROTECTED)
 		return -EOPNOTSUPP;
 	if (!heap)
 		return -ENODEV;
