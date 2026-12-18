@@ -218,3 +218,37 @@
 		maximum-speed = "high-speed";
 	};
 };
+
+&soc {
+	/* stock exynos9830-pm-domains.dtsi; the secure monitor restores its TZPC */
+	pd_ssp: power-domain@15862d80 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15862d80 0x20>;
+		#power-domain-cells = <0>;
+		label = "SSP";
+		samsung,tzpc-base = <0x18810204>;
+	};
+};
+
+/ {
+	/* CMSSP: /dev/ssp for the TEE keymaster */
+	ssp {
+		compatible = "samsung,exynos-ssp";
+		power-domains = <&pd_ssp>;
+	};
+};
+
+&pmu_system_controller {
+	/*
+	 * S-Boot's reboot reason, PMU INFORM3 (stock sec_reboot.c):
+	 * 0x12345600 | 0 normal, 1 download, 4 recovery, 0xd bootloader.
+	 */
+	reboot-mode {
+		compatible = "syscon-reboot-mode";
+		offset = <0x80c>;
+		mode-normal = <0x12345600>;
+		mode-download = <0x12345601>;
+		mode-recovery = <0x12345604>;
+		mode-bootloader = <0x1234560d>;
+	};
+};
