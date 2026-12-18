@@ -15,6 +15,7 @@ on:
       - .github/workflows/stage-r8s-wifi.yml
       - scripts/sleepyhead/stage-r8s-wifi.sh
       - .github/workflows/build-r8s-test-shim.yml
+      - .github/workflows/build-x1slte-test-zip.yml
       - scripts/sleepyhead/prepare-android-shim.py
       - scripts/sleepyhead/r8s-android.its
   workflow_dispatch:
