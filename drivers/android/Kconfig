@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0
 menu "Android"
 
+config ANDROID_ASHMEM
+	bool "Android legacy ashmem device"
+	depends on MMU && SHMEM
+	help
+	  Provide /dev/ashmem for Android userspace that still uses the
+	  legacy shared memory device and its ioctls.
+
 config ANDROID_BINDER_IPC
 	bool "Android Binder IPC Driver"
 	depends on MMU
