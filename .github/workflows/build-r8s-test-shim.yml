@@ -171,3 +171,51 @@ jobs:
           path: android-boot-test/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Package the verified SM-G780F boot and DTBO images
+        shell: bash
+        env:
+          QUALIFICATION_RUN: ${{ steps.kernel.outputs.run_id }}
+        run: |
+          mkdir dist
+          package=dist/Sleepyhead-Kernel7-r8s-test.zip
+          python3 sleepyhead/scripts/sleepyhead/build-kernel-zip.py \
+            --model r8s android-boot-test kernel7/Image "$package"
+
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          with ZipFile("dist/Sleepyhead-Kernel7-r8s-test.zip") as package:
+              if package.testzip() is not None:
+                  raise SystemExit("Invalid ZIP entry CRC")
+              if package.read("files/devices.tsv") != b"r8s SM-G780F G780F\n":
+                  raise SystemExit("The test ZIP must target only the Exynos SM-G780F")
+              folder = "files/r8s"
+              hashes = {}
+              for line in package.read(f"{folder}/SHA256SUMS").decode().splitlines():
+                  digest, name = line.split()
+                  hashes[name] = digest
+              for name in ("boot.img", "dtbo.img"):
+                  payload = package.read(f"{folder}/{name}")
+                  if payload != Path("android-boot-test/r8s", name).read_bytes():
+                      raise SystemExit(f"Packaged {name} differs from assembled image")
+                  if sha256(payload).hexdigest() != hashes[name]:
+                      raise SystemExit(f"Packaged {name} checksum mismatch")
+          PY
+
+          install -m 644 kernel7/source-commit dist/source-commit
+          git -C samsung-template rev-parse HEAD > dist/samsung-source-commit
+          install -m 644 boot-shim/u-boot.source-tree dist/u-boot.source-tree
+          printf '%s\n' "$QUALIFICATION_RUN" > dist/qualification-run
+          (cd dist && sha256sum Sleepyhead-Kernel7-r8s-test.zip source-commit \
+            samsung-source-commit u-boot.source-tree qualification-run > SHA256SUMS)
+
+      - name: Upload the r8s recovery test ZIP
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sleepyhead-kernel7-r8s-boot-test
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
