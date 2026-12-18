@@ -2485,6 +2485,11 @@ config CMDLINE_FROM_BOOTLOADER
 	  the boot loader doesn't provide any, the default kernel command
 	  string provided in CMDLINE will be used.
 
+config CMDLINE_EXTEND
+	bool "Extend bootloader kernel arguments"
+	help
+	  Append the default kernel command string to the bootloader arguments.
+
 config CMDLINE_FORCE
 	bool "Always use the default kernel command string"
 	help
