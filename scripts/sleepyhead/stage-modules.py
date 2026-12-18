@@ -31,22 +31,13 @@ def main():
     built_in = {
         module_name(path) for path in (args.installed / "modules.builtin").read_text().splitlines()
     }
-    softdeps = {}
+    softdep_lines = {}
     softdep_file = args.installed / "modules.softdep"
     if softdep_file.is_file():
         for line in softdep_file.read_text().splitlines():
             fields = line.split("#", 1)[0].split()
-            if not fields:
-                continue
-            if len(fields) < 4 or fields[0] != "softdep" or fields[2] not in ("pre:", "post:"):
-                parser.error(f"Invalid soft dependency: {line}")
-            name = module_name(fields[1])
-            softdeps.setdefault(name, {"pre:": [], "post:": []})
-            for field in fields[2:]:
-                if field in ("pre:", "post:"):
-                    phase = field
-                elif module_name(field) in dependencies:
-                    softdeps[name][phase].append(module_name(field))
+            if len(fields) >= 2 and fields[0] == "softdep":
+                softdep_lines.setdefault(module_name(fields[1]), []).append((line, fields))
 
     requested = [
         module_name(line.split("#", 1)[0].strip())
@@ -55,6 +46,7 @@ def main():
     ]
     requested = [name for name in requested if name not in built_in]
     packed = {}
+    softdeps = {}
     queue = list(reversed(requested))
     while queue:
         name = queue.pop()
@@ -65,8 +57,20 @@ def main():
         module, children = dependencies[name]
         packed[name] = (module, children)
         queue.extend(module_name(child) for child in children)
-        for phase in softdeps.get(name, {}).values():
-            queue.extend(phase)
+        # depmod also emits legacy declarations for modules outside this bundle.
+        # Only validate metadata reached by the selected modules or their dependencies.
+        for line, fields in softdep_lines.get(name, ()):
+            if len(fields) < 4 or fields[2] not in ("pre:", "post:"):
+                parser.error(f"Invalid soft dependency: {line}")
+            phases = softdeps.setdefault(name, {"pre:": [], "post:": []})
+            for field in fields[2:]:
+                if field in ("pre:", "post:"):
+                    phase = field
+                    continue
+                dependency = module_name(field)
+                if dependency in dependencies:
+                    phases[phase].append(dependency)
+                    queue.append(dependency)
 
     args.output.mkdir(parents=True, exist_ok=False)
     for module, _ in packed.values():

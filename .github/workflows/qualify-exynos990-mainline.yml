@@ -44,6 +44,9 @@ jobs:
             bc bison device-tree-compiler flex gcc-aarch64-linux-gnu jq \
             kmod libelf-dev libssl-dev make pahole zstd
 
+      - name: Test the Android module packager
+        run: python3 -m unittest discover -s scripts/sleepyhead/tests
+
       - name: Resolve and validate the Android kernel configuration
         shell: bash
         run: |
@@ -123,6 +126,14 @@ jobs:
           cd "$artifact"
           sha256sum Image kernel.config *.dtb devices.json source-commit > SHA256SUMS
 
+      - name: Upload compilation evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: exynos990-kernel7-compile-only
+          path: qualification/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Stage the r8s Android modules with their dependencies
         shell: bash
         run: |
@@ -143,13 +154,5 @@ jobs:
         with:
           name: r8s-kernel7-android-modules
           path: r8s-android-modules/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload compilation evidence
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: exynos990-kernel7-compile-only
-          path: qualification/
           if-no-files-found: error
           retention-days: 14
