@@ -165,8 +165,8 @@ config EXYNOS990_BOOT_TRACE_INIT
 	bool "Preserve Android init logs in the Exynos 990 boot trace"
 	depends on EXYNOS990_BOOT_TRACE
 	help
-	  During the first two minutes after boot, continue tracing PID 1
-	  messages and warnings after the kernel starts userspace. Also log
+	  Continue tracing PID 1 messages and kernel warnings or errors
+	  after the kernel starts userspace, with no time limit. Also log
 	  PID 1 exec attempts and their return codes. Intended for bring-up.
 
 config ARCH_K3

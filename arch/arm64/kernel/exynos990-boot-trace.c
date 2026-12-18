@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#include <linux/jiffies.h>
 #include <linux/kernel.h>
 #include <linux/printk.h>
 #include <linux/sched.h>
@@ -73,12 +72,11 @@ void noinstr __noscs exynos990_boot_trace_log(const char *text, size_t len,
 {
 	/*
 	 * SYSTEM_RUNNING is set before the first exec of Android init.
-	 * Preserve the important messages from that stage in diagnostic builds.
+	 * Keep logging init and warnings even if Android boot stalls. The
+	 * recovery ring retains the most recent messages.
 	 */
 	if (system_state >= SYSTEM_RUNNING) {
 		if (!IS_ENABLED(CONFIG_EXYNOS990_BOOT_TRACE_INIT))
-			return;
-		if (time_after_eq(jiffies, INITIAL_JIFFIES + 120 * HZ))
 			return;
 		if (current->pid != 1 && level > LOGLEVEL_WARNING)
 			return;
