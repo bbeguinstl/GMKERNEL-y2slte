@@ -1053,6 +1053,9 @@ static const char *fbcon_startup(void)
 
 	set_blitting_type(vc, info);
 
+	if (IS_ENABLED(CONFIG_EXYNOS990_BOOT_TRACE_INIT) && !fontname[0])
+		strscpy(fontname, "TER16x32", sizeof(fontname));
+
 	/* Setup default font */
 	if (!p->fontdata) {
 		if (!fontname[0] || !(font = find_font(fontname)))

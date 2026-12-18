@@ -12,6 +12,11 @@ first two minutes. PID 1 exec events name the binary and return code.
 The existing early markers and fatal exception record are also retained.
 The regular r8s profile leaves these diagnostic options disabled.
 
+The diagnostic framebuffer console defaults to the 16x32 Terminus
+font when no font is requested by the boot arguments. Record the
+screen from startup to reset to retain visible messages even if the
+bootloader clears both RAM logs.
+
 After a reset, enter recovery on the first available boot and collect
 both files before booting Android again:
 
