@@ -54,32 +54,26 @@ jobs:
           build_dir="$RUNNER_TEMP/kernel"
           make O="$build_dir" exynos9830_defconfig
           model_profile=arch/arm64/configs/r8s.config
-          profile=arch/arm64/configs/sleepyhead.config
-          scripts/kconfig/merge_config.sh -m -O "$build_dir" "$build_dir/.config" "$model_profile" "$profile"
+          scripts/kconfig/merge_config.sh -m -O "$build_dir" "$build_dir/.config" "$model_profile"
           # Android uses an external boot ramdisk. The CI artifact has no userspace.
           scripts/config --file "$build_dir/.config" --set-str INITRAMFS_SOURCE ""
           make O="$build_dir" olddefconfig
           grep -Fx 'CONFIG_INITRAMFS_SOURCE=""' "$build_dir/.config"
-          for fragment in "$model_profile" "$profile"; do
-            while IFS= read -r setting; do
-              # The model profile is also used with a built-in initramfs.
-              # Kconfig hides its ownership options when the source is empty.
-              if [[ "$fragment" == "$model_profile" ]]; then
-                case "$setting" in
-                  CONFIG_INITRAMFS_SOURCE=*|CONFIG_INITRAMFS_ROOT_UID=*|CONFIG_INITRAMFS_ROOT_GID=*)
-                    continue
-                    ;;
-                esac
-              fi
-              if [[ "$setting" != CONFIG_* && "$setting" != '# CONFIG_'*' is not set' ]]; then
-                continue
-              fi
-              if ! grep -Fxq "$setting" "$build_dir/.config"; then
-                echo "::error file=$fragment::Missing setting after olddefconfig: $setting"
-                exit 1
-              fi
-            done < "$fragment"
+          for setting in CONFIG_ANDROID_BINDERFS=y CONFIG_SECURITY_SELINUX=y CONFIG_EROFS_FS=y \
+                         CONFIG_F2FS_FS=y CONFIG_UNICODE=y CONFIG_SCSI_UFS_EXYNOS=y \
+                         CONFIG_CPUSETS_V1=y CONFIG_MEMCG_V1=y CONFIG_OVERLAY_FS=y; do
+            grep -Fx "$setting" "$build_dir/.config"
           done
+          while IFS= read -r setting; do
+            case "$setting" in
+              CONFIG_INITRAMFS_SOURCE=*|CONFIG_INITRAMFS_ROOT_UID=*|CONFIG_INITRAMFS_ROOT_GID=*)
+                continue
+                ;;
+              CONFIG_*|'# CONFIG_'*' is not set')
+                grep -Fx "$setting" "$build_dir/.config"
+                ;;
+            esac
+          done < "$model_profile"
 
       - name: Compile common kernel, modules and device trees
         shell: bash

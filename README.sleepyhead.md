@@ -2,7 +2,7 @@
 
 Esta branch começa na revisão `1999b8dfb7baf1c0550b85204c51dcd59af83863` do [pulpoff/linux-r8s](https://github.com/pulpoff/linux-r8s/tree/1999b8dfb7baf1c0550b85204c51dcd59af83863). O Linux 7.2.15 é a referência inicial de hardware. A série 7.2 encerrou manutenção, então a versão de distribuição precisa de uma série 7.x mantida e de nova qualificação.
 
-A compilação do GitHub mescla `exynos9830_defconfig`, `r8s.config` e `sleepyhead.config`. O CI confere que BinderFS, EROFS, F2FS e o controlador UFS continuam embutidos após a resolução do Kconfig. A lista de DTBs vem de `scripts/sleepyhead/exynos990-devices.json`, que associa cada placa ao modelo comercial. A imagem de compilação usa initramfs interno vazio. Image, DTBs, configuração e checksums servem para inspeção da build.
+A compilação do GitHub usa `exynos9830_defconfig` para as opções comuns e aplica `r8s.config` para o Galaxy S20 FE. O CI confere que BinderFS, EROFS, F2FS e o controlador UFS continuam embutidos após a resolução do Kconfig. A lista de DTBs vem de `scripts/sleepyhead/exynos990-devices.json`, que associa cada placa ao modelo comercial. A imagem de compilação usa initramfs interno vazio. Image, DTBs, configuração e checksums servem para inspeção da build.
 
 O Studio e o catálogo OTA agrupam os aparelhos em seis famílias. O manifesto
 do kernel lista também a placa de cada modelo comercial dentro da família.

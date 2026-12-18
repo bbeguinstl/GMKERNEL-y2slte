@@ -1,7 +1,7 @@
 # r8s Android init diagnostic build
 
-Merge r8s_boot_diag.config after r8s.config and sleepyhead.config, keep
-INITRAMFS_SOURCE empty, and package only the SM-G780F. The external
+Start from exynos9830_defconfig, merge r8s.config and r8s_boot_diag.config,
+keep INITRAMFS_SOURCE empty, and package only the SM-G780F. The external
 Android ramdisk and the Samsung outer DTBO use the normal r8s boot path.
 
 The r8s Sleepyhead Recovery's 4.19 kernel maps log_pstore at

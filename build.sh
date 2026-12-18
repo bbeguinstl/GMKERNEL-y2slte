@@ -115,7 +115,7 @@ make_args=(make -C "$ROOT" O="$KERNEL_OUT" ARCH=arm64 CROSS_COMPILE="$CROSS_COMP
 printf 'Building %s (%s)\n' "$MODEL" "$DTB"
 "${make_args[@]}" exynos9830_defconfig
 "$ROOT/scripts/kconfig/merge_config.sh" -m -O "$KERNEL_OUT" \
-    "$KERNEL_OUT/.config" "$MODEL_CONFIG" "$ROOT/arch/arm64/configs/sleepyhead.config"
+    "$KERNEL_OUT/.config" "$MODEL_CONFIG"
 # Android userspace is supplied by the stock ramdisk below.
 "$ROOT/scripts/config" --file "$KERNEL_OUT/.config" --set-str INITRAMFS_SOURCE ""
 "${make_args[@]}" olddefconfig

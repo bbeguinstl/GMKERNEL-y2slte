@@ -101,10 +101,9 @@ flashable artifacts into `build/out/<model>/` and uses the versioned tools and
 Android assets under `toolchain/` and `build/` to create `boot.img`, `dtbo.img`
 and a ZIP.
 
-UFS is `status = "disabled"` in `exynos990-r8s.dts` for now, so a kernel that is only being
-tried cannot touch the phone's storage; enable `ufs@13100000` and `phy@13104000` (for example
-with `fdtput -t s exynos990-r8s.dtb /soc@0/ufs@13100000 status okay`, and the same for the PHY)
-to mount it.
+The r8s device tree enables the UFS controller at `/ufs@13100000` and its PHY
+at `/soc@0/phy@13104000`. The root-level controller preserves the platform
+device path used by the Samsung vendor init scripts.
 
 The initramfs and the device tree of a release
 ----------------------------------------------
@@ -132,13 +131,6 @@ sha256 in the manifest). The kernel embeds the files' modification times, so the
 tree's mtimes are those of the release build. Root has no password; the login shells (telnet, SSH on 172.16.43.1 and a
 shell on the USB serial port) start only when the command line has `r8s.debug`.
 
-The device tree the releases boot has UFS switched on, and the boot image's FIT carries it as
-`exynos990-r8s-r1-ufs.dtb`: the `exynos990-r8s.dtb` this tree builds, with two properties changed after the build:
-
-    fdtput -t s out/arch/arm64/boot/dts/exynos/exynos990-r8s.dtb /soc@0/ufs@13100000 status okay
-    fdtput -t s out/arch/arm64/boot/dts/exynos/exynos990-r8s.dtb /soc@0/phy@13104000 status okay
-
-(Setting the two nodes to "okay" in the DT source gives the same tree, but 6 bytes of padding differ from the
-`fdtput` result; the file with the `fdtput` edit is the released one.)
+The r8s Android boot FIT takes the UFS controller and PHY from the compiled device tree.
 
 The boot chain (stub, U-Boot and the boot image tools) is not in this repository yet.

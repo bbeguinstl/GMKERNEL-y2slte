@@ -1006,9 +1006,30 @@
 	};
 };
 
-&ufs_0 {
-	vcc-supply = <&ufs_vcc_reg>;
-	status = "okay";
+/* Keep the Samsung vendor's /dev/block/platform/13100000.ufs path. */
+/delete-node/ &ufs_0;
+
+/ {
+	ufs_0: ufs@13100000 {
+		compatible = "samsung,exynos990-ufs";
+		reg = <0 0x13100000 0 0x200>,
+		      <0 0x13101100 0 0x200>,
+		      <0 0x13180000 0 0x8000>,
+		      <0 0x132a0000 0 0x100>;
+		reg-names = "hci", "vs_hci", "unipro", "ufsp";
+		interrupts = <GIC_SPI 321 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&ufs_core_clock>, <&ufs_core_clock>;
+		clock-names = "core_clk", "sclk_unipro_main";
+		freq-table-hz = <0 0>, <0 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ufs_rst_n &ufs_refclk_out>;
+		phys = <&ufs_0_phy>;
+		phy-names = "ufs-phy";
+		samsung,sysreg = <&sysreg_hsi1 0x700>;
+		dma-coherent;
+		vcc-supply = <&ufs_vcc_reg>;
+		status = "okay";
+	};
 };
 
 &ufs_0_phy {
