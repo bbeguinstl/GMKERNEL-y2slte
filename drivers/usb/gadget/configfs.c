@@ -519,6 +519,143 @@ static void config_usb_cfg_unlink(
 	WARN(1, "Unable to locate function to unbind\n");
 }
 
+#ifdef CONFIG_ANDROID_USB_CONFIGFS_UEVENT
+/*
+ * Samsung's vendor init selects gadget functions by name through
+ * android0/functions and toggles android0/enable instead of linking them in
+ * configfs (the 4.19 and 5.15 USB_OLD_CONFIGFS interface). "adb" names
+ * functions/ffs.adb and "acm" names functions/acm.0.
+ */
+static bool android_func_match(struct usb_function_instance *fi, const char *name)
+{
+	const char *item = config_item_name(&fi->group.cg_item);
+	const char *dot = strchr(item, '.');
+
+	if (!strcmp(item, name))
+		return true;
+	if (!dot)
+		return false;
+	return !strcmp(dot + 1, name) ||
+	       (strlen(name) == dot - item && !strncmp(item, name, dot - item));
+}
+
+static struct gadget_info *android_dev_to_gi(struct device *dev)
+{
+	struct android_uevent_opts *opts = dev_get_drvdata(dev);
+
+	return container_of(opts, struct gadget_info, cdev.android_opts);
+}
+
+static ssize_t functions_show(struct device *dev, struct device_attribute *attr,
+			      char *buf)
+{
+	struct gadget_info *gi = android_dev_to_gi(dev);
+	struct usb_configuration *c;
+	struct usb_function *f;
+	ssize_t n = 0;
+
+	mutex_lock(&gi->lock);
+	list_for_each_entry(c, &gi->cdev.configs, list) {
+		struct config_usb_cfg *cfg = container_of(c, struct config_usb_cfg, c);
+
+		list_for_each_entry(f, &cfg->func_list, list)
+			n += sysfs_emit_at(buf, n, "%s,",
+					   config_item_name(&f->fi->group.cg_item));
+	}
+	mutex_unlock(&gi->lock);
+	if (n)
+		buf[n - 1] = '\n';
+	return n;
+}
+
+static ssize_t functions_store(struct device *dev, struct device_attribute *attr,
+			       const char *buff, size_t size)
+{
+	struct gadget_info *gi = android_dev_to_gi(dev);
+	struct usb_function_instance *fi;
+	struct usb_configuration *c;
+	struct usb_function *f, *tmp;
+	char buf[256], *b, *name;
+	ssize_t ret = size;
+
+	mutex_lock(&gi->lock);
+	if (gi->composite.gadget_driver.udc_name) {
+		ret = -EBUSY;
+		goto out;
+	}
+
+	/* shortcut: every config gets the same functions; Samsung uses only b.1 */
+	list_for_each_entry(c, &gi->cdev.configs, list) {
+		struct config_usb_cfg *cfg = container_of(c, struct config_usb_cfg, c);
+
+		list_for_each_entry_safe(f, tmp, &cfg->func_list, list) {
+			list_del(&f->list);
+			usb_put_function(f);
+		}
+
+		strscpy(buf, buff, sizeof(buf));
+		b = strim(buf);
+		while ((name = strsep(&b, ","))) {
+			if (!*name)
+				continue;
+			list_for_each_entry(fi, &gi->available_func, cfs_list) {
+				if (!android_func_match(fi, name))
+					continue;
+				f = usb_get_function(fi);
+				if (IS_ERR(f)) {
+					ret = PTR_ERR(f);
+					goto out;
+				}
+				list_add_tail(&f->list, &cfg->func_list);
+				break;
+			}
+		}
+	}
+out:
+	mutex_unlock(&gi->lock);
+	return ret;
+}
+static DEVICE_ATTR_RW(functions);
+
+static ssize_t enable_show(struct device *dev, struct device_attribute *attr,
+			   char *buf)
+{
+	struct gadget_info *gi = android_dev_to_gi(dev);
+
+	return sysfs_emit(buf, "%d\n", !!gi->composite.gadget_driver.udc_name);
+}
+
+/* Writing the UDC binds and connects the gadget; "0" unbinds it like UDC=none. */
+static ssize_t enable_store(struct device *dev, struct device_attribute *attr,
+			    const char *buff, size_t size)
+{
+	struct gadget_info *gi = android_dev_to_gi(dev);
+	bool enable;
+	int ret;
+
+	ret = kstrtobool(buff, &enable);
+	if (ret)
+		return ret;
+	if (!enable) {
+		mutex_lock(&gi->lock);
+		unregister_gadget(gi);
+		mutex_unlock(&gi->lock);
+	}
+	return size;
+}
+static DEVICE_ATTR_RW(enable);
+
+static struct attribute *android_samsung_attrs[] = {
+	&dev_attr_functions.attr,
+	&dev_attr_enable.attr,
+	NULL
+};
+
+static const struct attribute_group android_samsung_group = {
+	.attrs = android_samsung_attrs,
+};
+#endif
+
 static const struct configfs_item_operations gadget_config_item_ops = {
 	.release                = gadget_config_attr_release,
 	.allow_link             = config_usb_cfg_link,
@@ -2053,6 +2190,10 @@ static struct config_group *gadgets_make(
 
 	if (android_device_create(&gi->cdev.android_opts))
 		goto out_free_driver_name_and_function;
+#ifdef CONFIG_ANDROID_USB_CONFIGFS_UEVENT
+	if (sysfs_create_group(&gi->cdev.android_opts.dev->kobj, &android_samsung_group))
+		dev_warn(gi->cdev.android_opts.dev, "no Samsung functions/enable files\n");
+#endif
 
 	return &gi->group;
 
