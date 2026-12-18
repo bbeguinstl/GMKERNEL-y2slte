@@ -201,6 +201,21 @@ static int exynos_pd_probe(struct platform_device *pdev)
 
 	on = readl_relaxed(pd->base + 0x4) & pd->local_pwr_cfg;
 
+	/*
+	 * shortcut: a domain whose power-off needs vendor APM notification
+	 * (Exynos 990 G3D) is powered up once and never powered off; drop
+	 * this when that notification is ported.
+	 */
+	if (of_property_read_bool(np, "samsung,keep-on")) {
+		if (!on) {
+			ret = exynos_pd_power_on(&pd->pd);
+			if (ret)
+				return ret;
+			on = 1;
+		}
+		pd->pd.flags |= GENPD_FLAG_ALWAYS_ON;
+	}
+
 	pm_genpd_init(&pd->pd, NULL, !on);
 	ret = of_genpd_add_provider_simple(np, &pd->pd);
 
