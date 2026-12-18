@@ -17,3 +17,5 @@ obj-$(CONFIG_EXYNOS_S2MPUFD)	+= exynos-s2mpufd.o
 obj-$(CONFIG_EXYNOS_REGULATOR_COUPLER) += exynos-regulator-coupler.o
 
 obj-$(CONFIG_SAMSUNG_PM_CHECK)	+= s3c-pm-check.o
+
+obj-$(CONFIG_EXYNOS990_SSP)	+= exynos990-ssp.o
