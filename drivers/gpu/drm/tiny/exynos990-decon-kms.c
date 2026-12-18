@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
 //
 // Exynos 990 DECON0 "handover" KMS: page flips on the pipeline S-Boot left
-// running (Galaxy S20 FE: EA8079 at 1080x2400, 120 Hz, MIPI command mode with
-// DSC, the hardware TE trigger left unmasked, so DECON fetches a frame on
-// every TE).
+// running in MIPI command mode with DSC. The handover mode describes
+// the scanout already programmed by firmware for each board.
 //
 // Nothing here initialises DECON, DSIM, the D-PHY, DSC, clocks or the power
 // domain. A flip writes the IDMA channel 0 base and DECON's shadow-update
@@ -30,6 +29,8 @@
 #include <linux/iopoll.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_device.h>
+#include <linux/of_reserved_mem.h>
 #include <linux/platform_device.h>
 #include <linux/seq_file.h>
 
@@ -108,15 +109,12 @@
 #define DSIM_EMPTY_PH_SFR		BIT(10)
 #define DSIM_FULL_PL_SFR		BIT(9)
 
-#define R8S_WIDTH			1080
-#define R8S_HEIGHT			2400
-#define R8S_SIZE_REG			((R8S_HEIGHT << 16) | R8S_WIDTH)
-#define R8S_FB_SIZE			(R8S_WIDTH * R8S_HEIGHT * 4)
-
 struct decon_kms {
 	struct drm_device drm;
 	struct drm_simple_display_pipe pipe;
 	struct drm_connector connector;	/* without a panel driver */
+	const struct drm_display_mode *mode;
+	size_t boot_fb_size;
 
 	void __iomem *decon;
 	void __iomem *idma;
@@ -223,6 +221,7 @@ static int decon_pipe_check(struct drm_simple_display_pipe *pipe,
 			    struct drm_crtc_state *crtc_state)
 {
 	struct drm_framebuffer *fb = plane_state->fb;
+	const struct drm_display_mode *mode = to_decon(pipe->crtc.dev)->mode;
 	dma_addr_t addr;
 	int ret;
 
@@ -234,13 +233,13 @@ static int decon_pipe_check(struct drm_simple_display_pipe *pipe,
 
 	/* full-screen, unpanned, stride a whole number of pixels */
 	if (plane_state->src.x1 || plane_state->src.y1 ||
-	    fb->width < R8S_WIDTH || fb->height < R8S_HEIGHT ||
+	    fb->width < mode->hdisplay || fb->height < mode->vdisplay ||
 	    fb->pitches[0] % 4 || fb->pitches[0] / 4 > 0xffff)
 		return -EINVAL;
 
 	/* the SysMMU is in bypass and the base register is 32 bits wide */
 	addr = drm_fb_dma_get_gem_addr(fb, plane_state, 0);
-	if (upper_32_bits(addr + (u64)fb->pitches[0] * R8S_HEIGHT - 1))
+	if (upper_32_bits(addr + (u64)fb->pitches[0] * mode->vdisplay - 1))
 		return -EINVAL;
 
 	return 0;
@@ -263,7 +262,7 @@ static void decon_pipe_update(struct drm_simple_display_pipe *pipe,
 
 		decon_scanout(dk, lower_32_bits(addr),
 			      (dk->boot_in_con & ~IDMA_IMG_FORMAT) | FIELD_PREP(IDMA_IMG_FORMAT, fmt),
-			      (R8S_HEIGHT << 16) | (fb->pitches[0] / 4));
+			      (dk->mode->vdisplay << 16) | (fb->pitches[0] / 4));
 	}
 	/* a damage-only commit (DirtyFB, fbdev) changes pixels in place */
 	decon_trig_kick(dk, 2);
@@ -312,7 +311,7 @@ static void decon_pipe_disable(struct drm_simple_display_pipe *pipe)
 	 * Without a panel driver the panel cannot be switched off, so "off" is
 	 * black, which on OLED is pixels off.
 	 */
-	memset(dk->boot_fb, 0, R8S_FB_SIZE);
+	memset(dk->boot_fb, 0, dk->boot_fb_size);
 	wmb();
 	decon_scanout(dk, dk->boot_base, dk->boot_in_con, dk->boot_src_size);
 	decon_trig_kick(dk, 2);
@@ -355,14 +354,18 @@ static const u32 decon_formats[] = {
 	DRM_FORMAT_ARGB8888,
 };
 
-/* The panel as S-Boot runs it (EA8079: 67 x 150 mm, 120 Hz), for when no panel driver is bound */
+/* Fixed modes for scanout configured by S-Boot. */
 static const struct drm_display_mode r8s_mode = {
-	DRM_MODE_INIT(120, R8S_WIDTH, R8S_HEIGHT, 67, 150),
+	DRM_MODE_INIT(120, 1080, 2400, 67, 150),
+};
+
+static const struct drm_display_mode x1slte_mode = {
+	DRM_MODE_INIT(60, 1440, 3200, 64, 144),
 };
 
 static int decon_connector_get_modes(struct drm_connector *connector)
 {
-	return drm_connector_helper_get_modes_fixed(connector, &r8s_mode);
+	return drm_connector_helper_get_modes_fixed(connector, to_decon(connector->dev)->mode);
 }
 
 static const struct drm_connector_helper_funcs decon_connector_helper_funcs = {
@@ -501,11 +504,11 @@ static int decon_regs_show(struct seq_file *m, void *data)
 static int decon_check_handover(struct decon_kms *dk, struct device *dev)
 {
 	struct drm_printer p = drm_info_printer(dev);
+	u32 size = (dk->mode->vdisplay << 16) | dk->mode->hdisplay;
 	u32 ctrl, trig, path0, path1;
 	unsigned int w, nwin = 0;
 
 	dk->panel_te = decon_print_regs(dk, &p, "handover: ") != 0;
-	decon_check_errors(dk, "at the handover");
 	ctrl = readl(dk->decon + DECON_GLOBAL_CONTROL);
 	trig = readl(dk->decon + DECON_HW_SW_TRIG_CONTROL);
 	path0 = readl(dk->decon + DECON_DATA_PATH_CONTROL_0);
@@ -531,8 +534,8 @@ static int decon_check_handover(struct decon_kms *dk, struct device *dev)
 	dk->boot_in_con = readl(dk->idma + IDMA_IN_CON);
 	dk->boot_src_size = readl(dk->idma + IDMA_SRC_SIZE);
 	dk->boot_base = readl(dk->idma + IDMA_IN_BASE_ADDR_Y8);
-	if (readl(dk->decon + DECON_BLENDER_BG_IMAGE_SIZE_0) != R8S_SIZE_REG ||
-	    readl(dk->idma + IDMA_IMG_SIZE) != R8S_SIZE_REG || !dk->boot_base ||
+	if (readl(dk->decon + DECON_BLENDER_BG_IMAGE_SIZE_0) != size ||
+	    readl(dk->idma + IDMA_IMG_SIZE) != size || !dk->boot_base ||
 	    FIELD_GET(IDMA_IMG_FORMAT, dk->boot_in_con) != IDMA_FMT_ARGB8888) {
 		dev_err(dev, "unexpected boot scanout (IN_CON 0x%08x, base 0x%08x)\n",
 			dk->boot_in_con, dk->boot_base);
@@ -676,9 +679,9 @@ static int decon_drm_init(struct decon_kms *dk, struct drm_bridge *bridge)
 	ret = drmm_mode_config_init(drm);
 	if (ret)
 		return ret;
-	drm->mode_config.min_width = R8S_WIDTH;
+	drm->mode_config.min_width = dk->mode->hdisplay;
 	drm->mode_config.max_width = 4096;
-	drm->mode_config.min_height = R8S_HEIGHT;
+	drm->mode_config.min_height = dk->mode->vdisplay;
 	drm->mode_config.max_height = 4096;
 	drm->mode_config.preferred_depth = 24;
 	drm->mode_config.funcs = &decon_mode_config_funcs;
@@ -689,8 +692,8 @@ static int decon_drm_init(struct decon_kms *dk, struct drm_bridge *bridge)
 		if (ret)
 			return ret;
 		drm_connector_helper_add(connector, &decon_connector_helper_funcs);
-		connector->display_info.width_mm = r8s_mode.width_mm;
-		connector->display_info.height_mm = r8s_mode.height_mm;
+		connector->display_info.width_mm = dk->mode->width_mm;
+		connector->display_info.height_mm = dk->mode->height_mm;
 	}
 
 	ret = drm_simple_display_pipe_init(drm, &dk->pipe, &decon_pipe_funcs, decon_formats,
@@ -718,7 +721,7 @@ static int decon_drm_init(struct decon_kms *dk, struct drm_bridge *bridge)
 	drm_debugfs_add_file(drm, "decon_regs", decon_regs_show, NULL);
 
 	/* evict simpledrm from S-Boot's framebuffer */
-	ret = aperture_remove_conflicting_devices(dk->boot_base, R8S_FB_SIZE, decon_driver.name);
+	ret = aperture_remove_conflicting_devices(dk->boot_base, dk->boot_fb_size, decon_driver.name);
 	if (ret)
 		return ret;
 
@@ -783,6 +786,8 @@ static int decon_probe(struct platform_device *pdev)
 	if (IS_ERR(dk))
 		return PTR_ERR(dk);
 	platform_set_drvdata(pdev, dk);
+	dk->mode = of_device_get_match_data(dev);
+	dk->boot_fb_size = dk->mode->hdisplay * dk->mode->vdisplay * sizeof(u32);
 	spin_lock_init(&dk->trig_lock);
 
 	dk->decon = devm_platform_ioremap_resource_byname(pdev, "decon");
@@ -799,7 +804,22 @@ static int decon_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	dk->boot_fb = devm_memremap(dev, dk->boot_base, R8S_FB_SIZE, MEMREMAP_WC);
+	if (of_property_present(dev->of_node, "memory-region")) {
+		struct resource framebuffer;
+		u32 size = (dk->mode->vdisplay << 16) | dk->mode->hdisplay;
+
+		ret = of_reserved_mem_region_to_resource(dev->of_node, 0, &framebuffer);
+		if (ret)
+			return dev_err_probe(dev, ret, "missing reserved boot framebuffer\n");
+		if (dk->boot_base != framebuffer.start ||
+		    dk->boot_fb_size > resource_size(&framebuffer) ||
+		    dk->boot_src_size != size)
+			return dev_err_probe(dev, -ENODEV,
+					     "boot scanout does not match reserved framebuffer\n");
+	}
+
+	decon_check_errors(dk, "at the handover");
+	dk->boot_fb = devm_memremap(dev, dk->boot_base, dk->boot_fb_size, MEMREMAP_WC);
 	if (IS_ERR(dk->boot_fb))
 		return PTR_ERR(dk->boot_fb);
 
@@ -853,7 +873,8 @@ static void decon_shutdown(struct platform_device *pdev)
 }
 
 static const struct of_device_id decon_of_match[] = {
-	{ .compatible = "samsung,exynos990-decon-handover" },
+	{ .compatible = "samsung,exynos990-x1slte-decon-handover", .data = &x1slte_mode },
+	{ .compatible = "samsung,exynos990-decon-handover", .data = &r8s_mode },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, decon_of_match);

@@ -186,6 +186,13 @@
 };
 
 &framebuffer0 {
+/* Adopt the S-Boot scanout before adding S6E3HAB panel commands. */
+&decon0 {
+	compatible = "samsung,exynos990-x1slte-decon-handover";
+	memory-region = <&cont_splash_mem>;
+	status = "okay";
+};
+
 	reg = <0 0xf1000000 (1440 * 3200 * 4)>;
 };
 
