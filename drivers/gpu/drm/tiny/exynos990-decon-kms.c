@@ -77,6 +77,8 @@
 #define DECON_SHADOW_GLOBAL		BIT(31)
 #define DECON_HW_SW_TRIG_CONTROL	0x0070
 #define DECON_HW_TRIG_EN		BIT(0)
+#define DECON_SW_TRIG_EN		BIT(8)
+#define DECON_HW_TRIG_SEL_MASK		GENMASK(25, 24)
 #define DECON_HW_TRIG_MASK_DECON	BIT(4)
 #define DECON_HW_TE_CNT			0x0078	/* TE pulses from the panel, both halves */
 #define DECON_BLENDER_BG_IMAGE_SIZE_0	0x0200
@@ -134,6 +136,7 @@ struct decon_kms {
 	unsigned int trig_frames;
 	bool trig_vblank;
 	bool trig_masked;
+	bool init_hw_trigger;
 	/* the panel's command sequence under way: no frame starts (trig_lock) */
 	bool trig_held;
 	/* frame interrupts that came anyway, since the hold took effect (trig_lock) */
@@ -514,10 +517,22 @@ static int decon_check_handover(struct decon_kms *dk, struct device *dev)
 	path0 = readl(dk->decon + DECON_DATA_PATH_CONTROL_0);
 	path1 = readl(dk->decon + DECON_DATA_PATH_CONTROL_1);
 
-	if ((ctrl & DECON_GLOBAL_RUN) != DECON_GLOBAL_RUN ||
-	    (trig & (DECON_HW_TRIG_EN | DECON_HW_TRIG_MASK_DECON)) != DECON_HW_TRIG_EN) {
-		dev_err(dev, "DECON not running continuously (0x%08x 0x%08x)\n", ctrl, trig);
+	if ((ctrl & DECON_GLOBAL_RUN) != DECON_GLOBAL_RUN) {
+		dev_err(dev, "DECON not running (0x%08x 0x%08x)\n", ctrl, trig);
 		return -ENODEV;
+	}
+
+	if ((trig & (DECON_HW_TRIG_EN | DECON_HW_TRIG_MASK_DECON)) != DECON_HW_TRIG_EN) {
+		u32 mask = DECON_HW_TRIG_EN | DECON_SW_TRIG_EN |
+			   DECON_HW_TRIG_MASK_DECON | DECON_HW_TRIG_SEL_MASK;
+
+		/* x1slte firmware can leave DDI0 trigger disabled with TE still present. */
+		if (dk->mode != &x1slte_mode || !dk->panel_te ||
+		    (trig & mask) != DECON_HW_TRIG_MASK_DECON) {
+			dev_err(dev, "unexpected DECON trigger (0x%08x)\n", trig);
+			return -ENODEV;
+		}
+		dk->init_hw_trigger = true;
 	}
 
 	for (w = 0; w < DECON_NR_WINDOWS; w++) {
@@ -674,6 +689,9 @@ static int decon_drm_init(struct decon_kms *dk, struct drm_bridge *bridge)
 	struct drm_device *drm = &dk->drm;
 	struct device *dev = drm->dev;
 	struct drm_connector *connector = NULL;
+	u32 old_trigger = 0;
+	u32 trigger_mask = DECON_HW_TRIG_EN | DECON_SW_TRIG_EN |
+			   DECON_HW_TRIG_MASK_DECON | DECON_HW_TRIG_SEL_MASK;
 	int ret;
 
 	ret = drmm_mode_config_init(drm);
@@ -720,18 +738,41 @@ static int decon_drm_init(struct decon_kms *dk, struct drm_bridge *bridge)
 	drm_mode_config_reset(drm);
 	drm_debugfs_add_file(drm, "decon_regs", decon_regs_show, NULL);
 
+	if (dk->init_hw_trigger) {
+		old_trigger = readl(dk->decon + DECON_HW_SW_TRIG_CONTROL);
+		if ((old_trigger & trigger_mask) != DECON_HW_TRIG_MASK_DECON)
+			return -EBUSY;
+
+		/* CAL 9830 selects DDI0 and enables the hardware trigger while masked. */
+		rmw(dk->decon, DECON_HW_SW_TRIG_CONTROL, trigger_mask,
+		    DECON_HW_TRIG_EN | DECON_HW_TRIG_MASK_DECON);
+		if ((readl(dk->decon + DECON_HW_SW_TRIG_CONTROL) & trigger_mask) !=
+		    (DECON_HW_TRIG_EN | DECON_HW_TRIG_MASK_DECON)) {
+			rmw(dk->decon, DECON_HW_SW_TRIG_CONTROL, trigger_mask, old_trigger);
+			return -EIO;
+		}
+		dk->trig_masked = true;
+		dev_info(dev, "enabled masked DDI0 hardware trigger\n");
+	}
+
+
 	/* evict simpledrm from S-Boot's framebuffer */
 	ret = aperture_remove_conflicting_devices(dk->boot_base, dk->boot_fb_size, decon_driver.name);
 	if (ret)
-		return ret;
+		goto restore_trigger;
 
 	ret = drm_dev_register(drm, 0);
 	if (ret)
-		return ret;
+		goto restore_trigger;
 	dk->registered = true;
 
 	drm_client_setup(drm, NULL);
 	return 0;
+
+restore_trigger:
+	if (dk->init_hw_trigger)
+		rmw(dk->decon, DECON_HW_SW_TRIG_CONTROL, trigger_mask, old_trigger);
+	return ret;
 }
 
 static int decon_dsi_attach(struct mipi_dsi_host *host, struct mipi_dsi_device *dsi)
