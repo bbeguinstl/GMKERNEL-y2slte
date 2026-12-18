@@ -1801,7 +1801,13 @@ static int bprm_execve(struct linux_binprm *bprm)
 	if (retval || bprm->is_check)
 		goto out;
 
+	if (IS_ENABLED(CONFIG_EXYNOS990_BOOT_TRACE_INIT) && current->pid == 1)
+		pr_info("Exynos990 boot trace: init exec %s\n", bprm->filename);
+
 	retval = exec_binprm(bprm);
+	if (IS_ENABLED(CONFIG_EXYNOS990_BOOT_TRACE_INIT) && current->pid == 1)
+		pr_info("Exynos990 boot trace: init exec %s returned %d\n",
+			bprm->filename, retval);
 	if (retval < 0)
 		goto out;
 

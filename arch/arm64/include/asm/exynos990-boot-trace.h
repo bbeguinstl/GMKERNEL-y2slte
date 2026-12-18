@@ -18,7 +18,7 @@
 
 #ifdef CONFIG_EXYNOS990_BOOT_TRACE
 void __init exynos990_boot_trace_init(void);
-void exynos990_boot_trace_log(const char *text, size_t len, bool newline);
+void exynos990_boot_trace_log(const char *text, size_t len, bool newline, int level);
 void exynos990_boot_trace_error(u32 tag, u64 a, u64 b, u64 c, u64 d);
 #else
 static inline void exynos990_boot_trace_init(void) {}

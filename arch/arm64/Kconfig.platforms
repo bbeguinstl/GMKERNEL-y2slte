@@ -154,11 +154,20 @@ config ARCH_EXYNOS
 	  This enables support for ARMv8 based Samsung Exynos SoC family.
 
 config EXYNOS990_BOOT_TRACE
-	bool "Persist x1slte early boot trace for recovery"
+	bool "Persist Exynos 990 early boot trace for recovery"
 	depends on ARCH_EXYNOS && ARM64_4K_PAGES && PSTORE_RAM=y
 	help
-	  Write early boot markers and printk messages to the x1slte's
-	  recovery pmsg slot. Enable only for the Exynos 990 x1slte.
+	  Write early boot markers and printk messages to the 16 KiB
+	  recovery pmsg slot. Enable only for a board with the reserved
+	  pmsg slot at the physical address in exynos990-boot-trace.h.
+
+config EXYNOS990_BOOT_TRACE_INIT
+	bool "Preserve Android init logs in the Exynos 990 boot trace"
+	depends on EXYNOS990_BOOT_TRACE
+	help
+	  During the first two minutes after boot, continue tracing PID 1
+	  messages and warnings after the kernel starts userspace. Also log
+	  PID 1 exec attempts and their return codes. Intended for bring-up.
 
 config ARCH_K3
 	bool "Texas Instruments Inc. K3 multicore SoC architecture"

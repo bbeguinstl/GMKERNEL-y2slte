@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#include <linux/jiffies.h>
 #include <linux/kernel.h>
+#include <linux/printk.h>
+#include <linux/sched.h>
 #include <asm/barrier.h>
 #include <asm/exynos990-boot-trace.h>
 #include <asm/fixmap.h>
@@ -65,10 +68,22 @@ unlock:
 	asm volatile("stlr wzr, %0" : "=Q" (trace_busy) : : "memory");
 }
 
-void noinstr __noscs exynos990_boot_trace_log(const char *text, size_t len, bool newline)
+void noinstr __noscs exynos990_boot_trace_log(const char *text, size_t len,
+					      bool newline, int level)
 {
-	if (system_state < SYSTEM_RUNNING)
-		trace_append(text, len, newline, false);
+	/*
+	 * SYSTEM_RUNNING is set before the first exec of Android init.
+	 * Preserve the important messages from that stage in diagnostic builds.
+	 */
+	if (system_state >= SYSTEM_RUNNING) {
+		if (!IS_ENABLED(CONFIG_EXYNOS990_BOOT_TRACE_INIT))
+			return;
+		if (time_after_eq(jiffies, INITIAL_JIFFIES + 120 * HZ))
+			return;
+		if (current->pid != 1 && level > LOGLEVEL_WARNING)
+			return;
+	}
+	trace_append(text, len, newline, false);
 }
 
 void noinstr __noscs __attribute__((no_stack_protector))

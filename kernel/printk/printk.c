@@ -2332,7 +2332,8 @@ int vprintk_store(int facility, int level,
 			text_len = printk_sprint(&r.text_buf[r.info->text_len], reserve_size,
 						 facility, &flags, fmt, args);
 #ifdef CONFIG_EXYNOS990_BOOT_TRACE
-			exynos990_boot_trace_log(&r.text_buf[r.info->text_len], text_len, flags & LOG_NEWLINE);
+			exynos990_boot_trace_log(&r.text_buf[r.info->text_len], text_len,
+						flags & LOG_NEWLINE, level);
 #endif
 			r.info->text_len += text_len;
 
@@ -2380,7 +2381,8 @@ int vprintk_store(int facility, int level,
 		memcpy(&r.info->dev_info, dev_info, sizeof(r.info->dev_info));
 	printk_store_execution_ctx(r.info);
 #ifdef CONFIG_EXYNOS990_BOOT_TRACE
-	exynos990_boot_trace_log(r.text_buf, text_len + trunc_msg_len, flags & LOG_NEWLINE);
+	exynos990_boot_trace_log(r.text_buf, text_len + trunc_msg_len,
+				flags & LOG_NEWLINE, level);
 #endif
 
 	/* A message without a trailing newline can be continued. */
