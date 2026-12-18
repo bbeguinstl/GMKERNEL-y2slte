@@ -21,8 +21,12 @@
 #define SOL_UNSPEC		0xFFFE
 #define SOL_IWD			0xFFFD
 
-#define TZ_INTERRUPTIBLE	1
-#define TZ_NON_INTERRUPTIBLE	0
+enum tz_iwsock_wait_mode {
+	TZ_NON_INTERRUPTIBLE,
+	TZ_INTERRUPTIBLE,
+	/* The socket owner must be a dedicated, stoppable kthread. */
+	TZ_KTHREAD_STOPPABLE,
+};
 
 #define SO_IWD_MAX_MSG_SIZE	1
 
@@ -69,7 +73,7 @@ struct sock_desc {
 	struct mutex lock;
 	char listen_name[TZ_FILE_NAME_LEN];
 	unsigned int is_kern;
-	unsigned int is_interruptible;
+	enum tz_iwsock_wait_mode wait_mode;
 	struct mm_struct *mm;
 	struct tz_cmsghdr_cred cred;
 	unsigned int snd_buf_size;
@@ -81,7 +85,8 @@ struct sock_desc {
 int tz_iwsock_init(void);
 void tz_iwsock_fini(void);
 
-struct sock_desc *tz_iwsock_socket(unsigned int is_kern, unsigned int is_interruptible);
+struct sock_desc *tz_iwsock_socket(unsigned int is_kern,
+		enum tz_iwsock_wait_mode wait_mode);
 int tz_iwsock_getsockopt(struct sock_desc *sd, int level,
 		int optname, void *optval, socklen_t *optlen);
 int tz_iwsock_setsockopt(struct sock_desc *sd, int level,

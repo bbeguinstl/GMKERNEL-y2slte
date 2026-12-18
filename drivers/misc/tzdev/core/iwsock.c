@@ -36,6 +36,26 @@
 #include "core/sysdep.h"
 #include "core/wait.h"
 
+/*
+ * A stoppable server can wait indefinitely for an incoming connection or
+ * request. Keep waits for initialization or outgoing data visible to hung_task.
+ */
+#define tz_iwsock_wait(sd, wq, condition, idle)				\
+({									\
+	int __result = 0;						\
+									\
+	if ((sd)->is_kern && (sd)->wait_mode == TZ_KTHREAD_STOPPABLE) {	\
+		wait_event_state(wq, kthread_should_stop() || (condition),	\
+			((idle) ? TASK_IDLE : TASK_UNINTERRUPTIBLE) | TASK_FREEZABLE); \
+		if (kthread_should_stop())				\
+			__result = -ESHUTDOWN;				\
+	} else if ((sd)->is_kern && (sd)->wait_mode == TZ_NON_INTERRUPTIBLE) \
+		wait_event_uninterruptible_freezable_nested(wq, condition); \
+	else								\
+		__result = wait_event_interruptible_nested(wq, condition); \
+	__result;							\
+})
+
 #define MAX_NUM_SOCKETS			(BITS_PER_INT * 16)
 #define IWD_SOCKET_EVENTS_BUF_NUM_PAGES						\
 		(round_up(							\
@@ -350,7 +370,8 @@ static void tz_iwsock_notify_internally(int32_t sid)
 		wake_up(&tz_iwsock_wq);
 }
 
-struct sock_desc *tz_iwsock_socket(unsigned int is_kern, unsigned int is_interruptible)
+struct sock_desc *tz_iwsock_socket(unsigned int is_kern,
+		enum tz_iwsock_wait_mode wait_mode)
 {
 	struct sock_desc *sd;
 	int ret;
@@ -380,7 +401,7 @@ struct sock_desc *tz_iwsock_socket(unsigned int is_kern, unsigned int is_interru
 	sd->max_msg_size = DEFAULT_MAX_MSG_SIZE;
 
 	sd->is_kern = is_kern;
-	sd->is_interruptible = is_interruptible;
+	sd->wait_mode = wait_mode;
 
 	sd->state = TZ_SK_NEW;
 
@@ -680,14 +701,8 @@ int tz_iwsock_wait_connection(struct sock_desc *sd)
 		BUG();
 	}
 
-	if (sd->is_kern && !sd->is_interruptible)
-		wait_event_uninterruptible_freezable_nested(sd->wq,
-				!tz_iwsock_check_ready() ||
-				tz_iwsock_is_connection_done(sd));
-	else
-		ret = wait_event_interruptible_nested(sd->wq,
-				!tz_iwsock_check_ready() ||
-				tz_iwsock_is_connection_done(sd));
+	ret = tz_iwsock_wait(sd, sd->wq, !tz_iwsock_check_ready() ||
+			tz_iwsock_is_connection_done(sd), false);
 
 	if (ret)
 		goto unlock_sd;
@@ -724,11 +739,9 @@ int tz_iwsock_listen(struct sock_desc *sd, const char *name)
 	unsigned int snd_buf_size = sd->snd_buf_size, rcv_buf_size = sd->rcv_buf_size;
 	int ret = 0;
 
-	if (sd->is_kern && !sd->is_interruptible)
-		wait_event_uninterruptible_freezable_nested(tz_iwsock_wq,
-				tz_iwsock_check_init_done() != -EAGAIN);
-	else if ((ret = wait_event_interruptible_nested(
-				tz_iwsock_wq, tz_iwsock_check_init_done() != -EAGAIN)))
+	ret = tz_iwsock_wait(sd, tz_iwsock_wq,
+			tz_iwsock_check_init_done() != -EAGAIN, false);
+	if (ret)
 		return ret;
 
 	if (!tz_iwsock_check_ready()) {
@@ -793,14 +806,10 @@ struct sock_desc *tz_iwsock_accept(struct sock_desc *sd)
 	smp_rmb();
 
 	mutex_lock(&sd->lock);
-	if (sd->is_kern && !sd->is_interruptible)
-		wait_event_uninterruptible_freezable_nested(sd->wq, !tz_iwsock_check_ready() ||
+	ret = tz_iwsock_wait(sd, sd->wq, !tz_iwsock_check_ready() ||
 			sd->state != TZ_SK_LISTENING ||
-			!circ_buf_is_empty(&sd->read_buf));
-	else if ((ret = wait_event_interruptible_nested(sd->wq,
-			!tz_iwsock_check_ready() ||
-			sd->state != TZ_SK_LISTENING ||
-			!circ_buf_is_empty(&sd->read_buf)))) {
+			!circ_buf_is_empty(&sd->read_buf), true);
+	if (ret) {
 		mutex_unlock(&sd->lock);
 		return ERR_PTR(ret);
 	}
@@ -820,7 +829,7 @@ struct sock_desc *tz_iwsock_accept(struct sock_desc *sd)
 		return ERR_PTR(ret);
 	}
 
-	new_sd = tz_iwsock_socket(sd->is_kern, sd->is_interruptible);
+	new_sd = tz_iwsock_socket(sd->is_kern, sd->wait_mode);
 	if (IS_ERR(new_sd)) {
 		ret = PTR_ERR(new_sd);
 		log_error(tzdev_iwsock, "Failed to accept socket, failed to create new socket, error=%ld\n", ret);
@@ -1012,14 +1021,9 @@ ssize_t tz_iwsock_read_msg(struct sock_desc *sd,
 	int res = 0, ret = 0;
 	unsigned int need_notify = 0;
 
-	if (sd->is_kern && !sd->is_interruptible)
-		wait_event_uninterruptible_freezable_nested(sd->wq,
-				(ret = __tz_iwsock_read(sd, &sd->read_buf, msg,
-				msg->msglen, flags, &need_notify)) != -EAGAIN);
-	else
-		res = wait_event_interruptible_nested(sd->wq,
-				(ret = __tz_iwsock_read(sd, &sd->read_buf, msg,
-				msg->msglen, flags, &need_notify)) != -EAGAIN);
+	res = tz_iwsock_wait(sd, sd->wq,
+		(ret = __tz_iwsock_read(sd, &sd->read_buf, msg, msg->msglen,
+					flags, &need_notify)) != -EAGAIN, true);
 
 	if (res)
 		ret = res;
@@ -1124,16 +1128,9 @@ ssize_t tz_iwsock_write(struct sock_desc *sd, void *buf, size_t count, int flags
 	if ((ret = tz_iwsock_format_cred_scm(sd)))
 		return ret;
 
-	if (sd->is_kern && !sd->is_interruptible)
-		wait_event_uninterruptible_freezable_nested(sd->wq,
-				(ret = __tz_iwsock_write(sd, write_buf, &sd->cred,
-				sizeof(struct tz_cmsghdr_cred),
-				buf, count, flags)) != -EAGAIN);
-	else
-		res = wait_event_interruptible_nested(sd->wq,
-				(ret = __tz_iwsock_write(sd, write_buf, &sd->cred,
-				sizeof(struct tz_cmsghdr_cred),
-				buf, count, flags)) != -EAGAIN);
+	res = tz_iwsock_wait(sd, sd->wq,
+		(ret = __tz_iwsock_write(sd, write_buf, &sd->cred,
+			sizeof(struct tz_cmsghdr_cred), buf, count, flags)) != -EAGAIN, false);
 
 	if (res)
 		ret = res;

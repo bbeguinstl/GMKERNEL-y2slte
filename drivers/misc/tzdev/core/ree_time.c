@@ -42,7 +42,7 @@ static int tz_ree_time_kthread(void *data)
 	(void)data;
 
 	/* Create socket */
-	ree_time_listen = tz_iwsock_socket(1, TZ_NON_INTERRUPTIBLE);
+	ree_time_listen = tz_iwsock_socket(1, TZ_KTHREAD_STOPPABLE);
 	if (IS_ERR(ree_time_listen))
 		return PTR_ERR(ree_time_listen);
 
@@ -63,7 +63,8 @@ static int tz_ree_time_kthread(void *data)
 			if ((len = tz_iwsock_read(ree_time_conn, &req,
 							sizeof(req), 0))
 					!= sizeof(req)) {
-				ERR("failed to fetch request, err = %zd\n", len);
+				if (len != -ESHUTDOWN)
+					ERR("failed to fetch request, err = %zd\n", len);
 				break;
 			}
 
@@ -73,7 +74,8 @@ static int tz_ree_time_kthread(void *data)
 			if ((len = tz_iwsock_write(ree_time_conn, &ree_time,
 							sizeof(ree_time), 0))
 					!= sizeof(ree_time)) {
-				ERR("failed to send time, err = %zd\n", len);
+				if (len != -ESHUTDOWN)
+					ERR("failed to send time, err = %zd\n", len);
 				break;
 			}
 		}
@@ -82,7 +84,7 @@ static int tz_ree_time_kthread(void *data)
 out:
 	tz_iwsock_release(ree_time_listen);
 
-	return ret;
+	return ret == -ESHUTDOWN ? 0 : ret;
 }
 
 static int __init tz_ree_time_init(void)
