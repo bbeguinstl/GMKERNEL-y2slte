@@ -60,6 +60,7 @@
 		samsung,sysreg = <&sysreg_hsi1 0x700>;
 		/* the stock DT's: descriptors and buffers snooped (io coherency bits set by the driver) */
 		dma-coherent;
+		samsung,srpmb = <&srpmb>;
 		vcc-supply = <&ufs_vcc>;
 		status = "okay";
 	};
@@ -186,4 +187,34 @@
 
 &framebuffer0 {
 	reg = <0 0xf1000000 (1440 * 3200 * 4)>;
+};
+
+/ {
+	/* TEEgris v4 event and panic SPIs, as in the stock exynos9830.dts. */
+	teegris {
+		compatible = "samsung,teegris";
+		interrupts = <GIC_SPI 222 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 223 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
+	srpmb: ufs-srpmb {
+		compatible = "samsung,ufs-srpmb";
+		interrupts = <GIC_SPI 225 IRQ_TYPE_LEVEL_HIGH>;
+	};
+};
+
+/* Android writes the stock UDC name (10e00000.dwc3) to the gadget, so name the node like stock. */
+/delete-node/ &usbdrd_dwc3;
+
+&usbdrd {
+	usbdrd_dwc3: dwc3@0 {
+		compatible = "snps,dwc3";
+		reg = <0x0 0x10000>;
+		interrupts = <GIC_SPI 310 IRQ_TYPE_LEVEL_HIGH>;
+		phys = <&usbdrd_phy 0>;
+		phy-names = "usb2-phy";
+		/* no role switch or extcon yet: a device, always */
+		dr_mode = "peripheral";
+		maximum-speed = "high-speed";
+	};
 };
