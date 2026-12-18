@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0
+menu "ARM GPU Configuration"
+
+choice
+	prompt "Mali Version Configuration"
+	default MALI_DDK_NONE
+	help
+	  Select Mali GPU driver version.
+
+config MALI_DDK_NONE
+	bool "None"
+
+config MALI_DDK_VALHALL_R38P1
+	bool "Valhall r38p1-01eac0 driver"
+
+endchoice
+
+if MALI_DDK_VALHALL_R38P1
+source "drivers/gpu/arm/v_r38p1/Kconfig"
+endif
+
+endmenu
