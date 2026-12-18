@@ -69,9 +69,17 @@
 	status = "okay";
 };
 
+/*
+ * Leave G3D as S-Boot left it: powering it off without the stock APM
+ * notification (exynos_g3d_power_down_noti_apm) wedges ACPM, and the
+ * next DVFS IPC hard-locks the CPU. Android uses the Mali blob anyway.
+ */
 &gpu {
-	status = "okay";
+	/delete-property/ power-domains;
+	status = "disabled";
 };
+
+/delete-node/ &pd_g3d;
 
 /* Fixed firmware carve-outs from the x1slte recovery FDT and stock 5.15 rmem. */
 &{/reserved-memory} {
@@ -112,6 +120,8 @@
 		compatible = "ramoops";
 		reg = <0 0xeb308000 0x4000>;
 		record-size = <0x4000>;
+		/* KMSG_DUMP_SHUTDOWN: also keep the log when init reboots without a panic. */
+		max-reason = <4>;
 		no-map;
 	};
 
