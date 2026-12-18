@@ -26,6 +26,15 @@ config SCSI_UFS_BSG
 	  Select this if you need a bsg device node for your UFS controller.
 	  If unsure, say N.
 
+config UFS_EXYNOS_SRPMB
+	bool "Samsung Exynos secure UFS RPMB transport"
+	depends on ARM64 && ARCH_EXYNOS && OF && SCSI_UFSHCD=y
+	help
+	  Relay Samsung secure firmware RPMB requests to the UFS RPMB
+	  well-known logical unit on boards with a samsung,ufs-srpmb node.
+	  The shared request format is compatible with Samsung TEEgris.
+	  Enable this only on boards that use Samsung secure firmware.
+
 config SCSI_UFS_CRYPTO
 	bool "UFS Crypto Engine Support"
 	depends on BLK_INLINE_ENCRYPTION

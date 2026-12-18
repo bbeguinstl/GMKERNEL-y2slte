@@ -506,4 +506,17 @@ static inline void ufs_rpmb_remove(struct ufs_hba *hba)
 }
 #endif
 
+#if IS_ENABLED(CONFIG_UFS_EXYNOS_SRPMB)
+bool ufs_srpmb_probe(struct ufs_hba *hba);
+void ufs_srpmb_remove(struct ufs_hba *hba);
+#else
+static inline bool ufs_srpmb_probe(struct ufs_hba *hba)
+{
+	return false;
+}
+static inline void ufs_srpmb_remove(struct ufs_hba *hba)
+{
+}
+#endif
+
 #endif /* _UFSHCD_PRIV_H_ */

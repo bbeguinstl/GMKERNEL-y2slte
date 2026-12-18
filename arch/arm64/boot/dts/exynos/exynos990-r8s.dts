@@ -218,6 +218,11 @@
 			     <GIC_SPI 223 IRQ_TYPE_LEVEL_HIGH>;
 	};
 
+	srpmb: ufs-srpmb {
+		compatible = "samsung,ufs-srpmb";
+		interrupts = <GIC_SPI 225 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
 	/* the camera flash, lit only as a torch: up to 225 mA, stock's continuous level */
 	led-controller {
 		compatible = "richtek,rt8547";
@@ -1027,6 +1032,7 @@
 		phy-names = "ufs-phy";
 		samsung,sysreg = <&sysreg_hsi1 0x700>;
 		dma-coherent;
+		samsung,srpmb = <&srpmb>;
 		vcc-supply = <&ufs_vcc_reg>;
 		status = "okay";
 	};

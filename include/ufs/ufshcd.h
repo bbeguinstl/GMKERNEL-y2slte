@@ -32,6 +32,7 @@
 
 struct scsi_device;
 struct ufs_hba;
+struct ufs_srpmb;
 
 enum dev_cmd_type {
 	DEV_CMD_TYPE_NOP		= 0x0,
@@ -959,6 +960,7 @@ enum ufshcd_mcq_opr {
  * @dev: device handle
  * @ufs_device_wlun: WLUN that controls the entire UFS device.
  * @ufs_rpmb_wlun: RPMB WLUN SCSI device
+ * @srpmb: Samsung secure RPMB transport, when present
  * @hwmon_device: device instance registered with the hwmon core.
  * @curr_dev_pwr_mode: active UFS device power mode.
  * @uic_link_state: active state of the link to the UFS device.
@@ -1103,6 +1105,9 @@ struct ufs_hba {
 	struct device *dev;
 	struct scsi_device *ufs_device_wlun;
 	struct scsi_device *ufs_rpmb_wlun;
+#ifdef CONFIG_UFS_EXYNOS_SRPMB
+	struct ufs_srpmb *srpmb;
+#endif
 
 #ifdef CONFIG_SCSI_UFS_HWMON
 	struct device *hwmon_device;

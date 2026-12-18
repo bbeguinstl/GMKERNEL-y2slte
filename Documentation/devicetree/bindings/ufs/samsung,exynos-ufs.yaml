@@ -17,6 +17,7 @@ properties:
     enum:
       - google,gs101-ufs
       - samsung,exynos7-ufs
+      - samsung,exynos990-ufs
       - samsung,exynosautov9-ufs
       - samsung,exynosautov9-ufs-vh
       - samsung,exynosautov920-ufs
@@ -73,6 +74,10 @@ properties:
           - description: offset of the control register for UFS io coherency setting
     description:
       Phandle and offset to the FSYSx sysreg for UFS io coherency setting.
+
+  samsung,srpmb:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Samsung secure firmware interface for this controller's RPMB LUN.
 
   dma-coherent: true
 
