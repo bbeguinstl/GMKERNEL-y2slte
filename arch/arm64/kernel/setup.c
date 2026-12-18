@@ -198,6 +198,15 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
 			cpu_relax();
 	}
 
+#ifdef CONFIG_EXYNOS990_BOOT_TRACE
+	{
+		phys_addr_t ram = memblock_phys_mem_size();
+
+		pr_info("x1slte: FDT cells %d/%d, RAM %pa bytes\n",
+				dt_root_addr_cells, dt_root_size_cells, &ram);
+	}
+#endif
+
 	/* Early fixups are done, map the FDT as read-only now */
 	fixmap_remap_fdt(dt_phys, &size, PAGE_KERNEL_RO);
 

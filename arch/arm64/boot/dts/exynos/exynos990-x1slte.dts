@@ -10,20 +10,19 @@
 
 / {
 	#address-cells = <2>;
-	#size-cells = <2>;
+	/* Match the stock Exynos 990 device tree cell layout. */
+	#size-cells = <1>;
 
 	model = "Samsung Galaxy S20";
 	compatible = "samsung,x1slte", "samsung,exynos990";
 
 	memory@80000000 {
 		device_type = "memory";
-		reg = <0x0 0x80000000 0x0 0x3ab00000>,
-		      /* Memory hole */
-		      <0x0 0xc1200000 0x0 0x1ee00000>,
-		      /* Memory hole */
-		      <0x0 0xe1900000 0x0 0x1e700000>,
-		      /* Memory hole */
-		      <0x8 0x80000000 0x1 0x7ec00000>;
+		reg = <0 0x80000000 0x3ab00000>,
+		      <0 0xc1200000 0x1ee00000>,
+		      <0 0xe1900000 0x1e700000>,
+		      <8 0x80000000 0x80000000>,
+		      <9 0x00000000 0xfec00000>;
 	};
 };
 
@@ -54,88 +53,105 @@
 
 /* Fixed firmware carve-outs from the x1slte recovery FDT and stock 5.15 rmem. */
 &{/reserved-memory} {
+	#size-cells = <1>;
 	debug-magic@80000000 {
-		reg = <0 0x80000000 0 0x2000>;
+		reg = <0 0x80000000 0x2000>;
 		no-map;
 	};
 	debug-next@91200000 {
-		reg = <0 0x91200000 0 0x1000000>;
+		reg = <0 0x91200000 0x1000000>;
 		no-map;
 	};
 	secure-camera@96000000 {
-		reg = <0 0x96000000 0 0x3200000>;
+		reg = <0 0x96000000 0x3200000>;
 		no-map;
 	};
 	el3mon@bab00000 {
-		reg = <0 0xbab00000 0 0x5500000>;
+		reg = <0 0xbab00000 0x5500000>;
 		no-map;
 	};
 	el2-code@c1400000 {
-		reg = <0 0xc1400000 0 0x200000>;
+		reg = <0 0xc1400000 0x200000>;
 		no-map;
 	};
 	s2mpu@c1800000 {
-		reg = <0 0xc1800000 0 0x300000>;
+		reg = <0 0xc1800000 0x300000>;
 		no-map;
 	};
 	seclog@c3000000 {
-		reg = <0 0xc3000000 0 0x80000>;
+		reg = <0 0xc3000000 0x80000>;
 		no-map;
 	};
 	modem@d0000000 {
-		reg = <0 0xd0000000 0 0x4000000>;
+		reg = <0 0xd0000000 0x4000000>;
 		no-map;
 	};
 	ramoops@eb308000 {
 		compatible = "ramoops";
-		reg = <0 0xeb308000 0 0x4000>;
+		reg = <0 0xeb308000 0x4000>;
 		record-size = <0x4000>;
 		no-map;
 	};
 
 	boot-trace@eb30c000 {
-		reg = <0 0xeb30c000 0 0x4000>;
+		reg = <0 0xeb30c000 0x4000>;
 		no-map;
 	};
 
 	debug-low@eb310000 {
-		reg = <0 0xeb310000 0 0x2002000>;
+		reg = <0 0xeb310000 0x2002000>;
 		no-map;
 	};
 	modem@f0000000 {
-		reg = <0 0xf0000000 0 0x800000>;
+		reg = <0 0xf0000000 0x800000>;
 		no-map;
 	};
 	audio-pci@f4200000 {
-		reg = <0 0xf4200000 0 0x800000>;
+		reg = <0 0xf4200000 0x800000>;
 		no-map;
 	};
 	modem-msi@f6200000 {
-		reg = <0 0xf6200000 0 0x1000>;
+		reg = <0 0xf6200000 0x1000>;
 		no-map;
 	};
 	wifi-msi@f7200000 {
-		reg = <0 0xf7200000 0 0x1000>;
+		reg = <0 0xf7200000 0x1000>;
 		no-map;
 	};
 	debug-header@fd900000 {
-		reg = <0 0xfd900000 0 0x10000>;
+		reg = <0 0xfd900000 0x10000>;
 		no-map;
 	};
 	debug-kernel@fd910000 {
-		reg = <0 0xfd910000 0 0x200000>;
+		reg = <0 0xfd910000 0x200000>;
 		no-map;
 	};
 	debug-high@fdb10000 {
-		reg = <0 0xfdb10000 0 0x24f0000>;
+		reg = <0 0xfdb10000 0x24f0000>;
 		no-map;
 	};
 	debug-rdx@880000000 {
-		reg = <0x8 0x80000000 0 0xad00000>;
+		reg = <0x8 0x80000000 0xad00000>;
 		no-map;
 	};
 	el2-earlymem@9fec00000 {
-		reg = <0x9 0xfec00000 0 0x1400000>;
+		reg = <0x9 0xfec00000 0x1400000>;
 		no-map;
 	};
+};
+
+&cont_splash_mem {
+	reg = <0 0xf1000000 0x1194000>;
+};
+
+&abox_reserved {
+	reg = <0 0xf7fb0000 0x2a50000>;
+};
+
+&{/chosen} {
+	#size-cells = <1>;
+};
+
+&framebuffer0 {
+	reg = <0 0xf1000000 (1440 * 3200 * 4)>;
 };
