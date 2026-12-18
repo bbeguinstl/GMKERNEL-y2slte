@@ -71,16 +71,17 @@
 };
 
 /*
- * Leave G3D as S-Boot left it: powering it off without the stock APM
- * notification (exynos_g3d_power_down_noti_apm) wedges ACPM, and the
- * next DVFS IPC hard-locks the CPU. Android uses the Mali blob anyway.
+ * Keep G3D powered: powering it off without the stock APM notification
+ * (exynos_g3d_power_down_noti_apm) wedges ACPM, and the next DVFS IPC
+ * hard-locks the CPU. The One UI Mali blob runs on the r38p1 kbase.
  */
-&gpu {
-	/delete-property/ power-domains;
-	status = "disabled";
+&pd_g3d {
+	samsung,keep-on;
 };
 
-/delete-node/ &pd_g3d;
+&gpu {
+	status = "okay";
+};
 
 /* Fixed firmware carve-outs from the x1slte recovery FDT and stock 5.15 rmem. */
 &{/reserved-memory} {
@@ -185,7 +186,6 @@
 	#size-cells = <1>;
 };
 
-&framebuffer0 {
 /* Adopt the S-Boot scanout before adding S6E3HAB panel commands. */
 &decon0 {
 	compatible = "samsung,exynos990-x1slte-decon-handover";
@@ -193,6 +193,7 @@
 	status = "okay";
 };
 
+&framebuffer0 {
 	reg = <0 0xf1000000 (1440 * 3200 * 4)>;
 };
 
