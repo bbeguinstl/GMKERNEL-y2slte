@@ -46,24 +46,50 @@ static void kbase_report_gpu_fault(struct kbase_device *kbdev, int multiple)
 	address |= kbase_reg_read(kbdev,
 			GPU_CONTROL_REG(GPU_FAULTADDRESS_LO));
 
-	dev_warn(kbdev->dev, "GPU Fault 0x%08x (%s) at 0x%016llx",
-		status,
-		kbase_gpu_exception_name(status & 0xFF),
-		address);
-	if (multiple)
-		dev_warn(kbdev->dev, "There were multiple GPU faults - some have not been reported\n");
 	{
-		/* debug (x1slte): one dump late enough to stay in the 16K boot trace */
-		static int nfaults;
+		/* debug (x1slte, first boot after TWRP): log few faults so the 16K
+		 * boot trace keeps the context, and snapshot the config at the first */
+		static unsigned int nfaults;
+		int as;
 
-		if (++nfaults == 60) {
-			dev_warn(kbdev->dev, "COHERENCY_ENABLE=%08x COHERENCY_FEATURES=%08x\n",
-				 kbase_reg_read(kbdev, GPU_CONTROL_REG(COHERENCY_ENABLE)),
-				 kbase_reg_read(kbdev, GPU_CONTROL_REG(COHERENCY_FEATURES)));
-			mali_exynos_sysreg_dump("fault60");
+		nfaults++;
+		if (nfaults == 1000) {
+			/* the fault never clears: an IRQ storm that softlocks CPU0. Mask it to see what is left */
+			kbase_reg_write(kbdev, GPU_CONTROL_REG(GPU_IRQ_MASK),
+					kbase_reg_read(kbdev, GPU_CONTROL_REG(GPU_IRQ_MASK)) & ~(GPU_FAULT | MULTIPLE_GPU_FAULTS));
+			dev_warn(kbdev->dev, "dbg 1000 GPU faults: GPU_FAULT irq masked\n");
 		}
-	}
+		if (nfaults > 4)
+			return;
+		dev_warn(kbdev->dev, "GPU Fault #%u 0x%08x (%s) at 0x%016llx%s\n",
+			 nfaults, status, kbase_gpu_exception_name(status & 0xFF), address,
+			 multiple ? " (+multiple)" : "");
+		if (nfaults != 1)
+			return;
+#define R(r) kbase_reg_read(kbdev, GPU_CONTROL_REG(r))
+		dev_warn(kbdev->dev, "dbg gpu_status=%08x coh_en=%08x l2_cfg=%08x l2_feat=%08x pwr_ovr1=%08x\n",
+			 R(GPU_STATUS), R(COHERENCY_ENABLE), R(L2_CONFIG), R(L2_FEATURES), R(PWR_OVERRIDE1));
+		dev_warn(kbdev->dev, "dbg jm_cfg=%08x shader_cfg=%08x tiler_cfg=%08x l2_mmu_cfg=%08x l2_rdy=%08x sh_rdy=%08x\n",
+			 R(JM_CONFIG), R(SHADER_CONFIG), R(TILER_CONFIG), R(L2_MMU_CONFIG),
+			 R(L2_READY_LO), R(SHADER_READY_LO));
+#undef R
+		for (as = 0; as < 4; as++)
+			dev_warn(kbdev->dev, "dbg as%d transtab=%08x%08x memattr=%08x%08x transcfg=%08x%08x status=%08x\n", as,
+				 kbase_reg_read(kbdev, MMU_AS_REG(as, AS_TRANSTAB_LO + 4)),
+				 kbase_reg_read(kbdev, MMU_AS_REG(as, AS_TRANSTAB_LO)),
+				 kbase_reg_read(kbdev, MMU_AS_REG(as, AS_MEMATTR_LO + 4)),
+				 kbase_reg_read(kbdev, MMU_AS_REG(as, AS_MEMATTR_LO)),
+				 kbase_reg_read(kbdev, MMU_AS_REG(as, AS_TRANSCFG_LO + 4)),
+				 kbase_reg_read(kbdev, MMU_AS_REG(as, AS_TRANSCFG_LO)),
+				 kbase_reg_read(kbdev, MMU_AS_REG(as, AS_STATUS)));
+		mali_exynos_sysreg_dump("fault1");
+		{
+			extern int exynos990_g3d_initial_on;
 
+			dev_warn(kbdev->dev, "dbg G3D at pd probe: %d\n", exynos990_g3d_initial_on);
+		}
+		dump_stack();
+	}
 }
 
 void kbase_gpu_interrupt(struct kbase_device *kbdev, u32 val)

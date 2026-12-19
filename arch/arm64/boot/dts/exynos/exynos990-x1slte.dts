@@ -77,6 +77,10 @@
  */
 &pd_g3d {
 	samsung,keep-on;
+	/* start PLL_G3D and its mux before power-up, like the vendor CAL */
+	samsung,exynos990-g3d-seq;
+	/* restart the G3D at boot: TWRP leaves it on with PLL_G3D stopped (first-boot GPU faults) */
+	samsung,exynos990-g3d-restart;
 };
 
 &gpu {

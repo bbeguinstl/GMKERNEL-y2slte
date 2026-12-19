@@ -833,6 +833,9 @@
 /* Keep G3D powered while the Mali driver and ACPM share the domain. */
 &pd_g3d {
 	samsung,keep-on;
+	/* power up and restart the G3D like the vendor CAL: TWRP leaves it on with PLL_G3D stopped */
+	samsung,exynos990-g3d-seq;
+	samsung,exynos990-g3d-restart;
 };
 
 &gpu {

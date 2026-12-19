@@ -163,6 +163,83 @@ static const char *exynos_get_domain_name(struct device *dev,
 	return devm_kstrdup_const(dev, name, GFP_KERNEL);
 }
 
+/*
+ * Exynos 990 G3D: the vendor CAL (flexpmu embedded_g3d_on) starts PLL_G3D and
+ * moves CMU_G3D's user mux onto it before the domain comes up; its power-off
+ * undoes both. A stock kernel (TWRP) that idled the GPU leaves them off, and a
+ * bare CONFIGURATION write then brings the G3D up half-configured (Mali
+ * SHAREABILITY_FAULT storm on the first boot after recovery).
+ */
+static void exynos990_g3d_pre_on(struct exynos_pm_domain *pd)
+{
+	void __iomem *pll = ioremap(0x1a330000, 0x1000);
+	void __iomem *cmu = ioremap(0x18400000, 0x1000);
+
+	if (pll && cmu) {
+		pr_info("%s: before on: PLL_CON0=%08x PLL_CON1=%08x MUX_USER=%08x OUT=%08x\n",
+			pd->pd.name, readl(pll + 0x100), readl(pll + 0x104),
+			readl(cmu + 0x600), readl(pd->base + 0x20));
+		writel(0x30000003, pll + 0x104);
+		writel(readl(pll + 0x100) | BIT(4), pll + 0x100);
+		writel(readl(cmu + 0x600) | BIT(4), cmu + 0x600);
+		writel(readl(pd->base + 0x20) | BIT(1), pd->base + 0x20);
+		udelay(280);	/* the CAL's 0x118 us delay */
+	}
+	if (pll)
+		iounmap(pll);
+	if (cmu)
+		iounmap(cmu);
+}
+
+/* debug (x1slte): G3D state at probe, printed again by the Mali fault dump */
+int exynos990_g3d_initial_on = -1;
+EXPORT_SYMBOL_GPL(exynos990_g3d_initial_on);
+
+/* the CMU_G3D registers of the 4.19 CAL (cmucal-sfr.c); other offsets may abort */
+static const u16 cmu_g3d_offs[] = { 0x1000,0x1800,0x1804,0x1808,0x2000,0x2004,0x2008,0x200c,0x2010,0x2014,0x2018,0x201c,0x2024,0x2028,0x202c,0x2030,0x2034,0x2038,0x203c,0x2040,0x2044,0x2048,0x204c,0x2050,0x2054,0x3000,0x3020,0x3024,0x3028,0x302c,0x3030,0x3034,0x3038,0x303c,0x3040,0x3044,0x3048,0x304c,0x3054,0x3058,0x305c,0x600,0x604,0x610,0x614,0x620,0x624,0x800,0x804 };
+
+/*
+ * Exynos 990: a stock kernel (TWRP) leaves the G3D domain on with PLL_G3D
+ * stopped (PLL_CON1 = its off value). Running the GPU like that gave the Mali
+ * SHAREABILITY_FAULT storm and the softlockup on the first boot after
+ * recovery. Cycle the domain through the vendor CAL off/on sequences so it
+ * always starts the same way; the CMU_G3D diff is kept as a log check.
+ */
+static void exynos990_g3d_restart(struct exynos_pm_domain *pd)
+{
+	void __iomem *cmu = ioremap(0x18400000, 0x4000);
+	void __iomem *pll = ioremap(0x1a330000, 0x1000);
+	u32 before[ARRAY_SIZE(cmu_g3d_offs)];
+	int i;
+
+	if (!cmu || !pll)
+		goto out;
+	for (i = 0; i < ARRAY_SIZE(cmu_g3d_offs); i++)
+		before[i] = readl(cmu + cmu_g3d_offs[i]);
+	pr_info("g3dcycle: off (PLL_CON0=%08x PLL_CON1=%08x OUT=%08x)\n",
+		readl(pll + 0x100), readl(pll + 0x104), readl(pd->base + 0x20));
+	exynos_pd_power_off(&pd->pd);
+	/* the rest of the CAL's embedded_g3d_off */
+	writel(readl(cmu + 0x600) & ~BIT(4), cmu + 0x600);
+	writel(readl(pll + 0x100) & ~BIT(4), pll + 0x100);
+	writel(0x10000001, pll + 0x104);
+	udelay(100);
+	exynos990_g3d_pre_on(pd);
+	exynos_pd_power_on(&pd->pd);
+	for (i = 0; i < ARRAY_SIZE(cmu_g3d_offs); i++) {
+		u32 now = readl(cmu + cmu_g3d_offs[i]);
+
+		if (now != before[i])
+			pr_info("g3dcycle: CMU_G3D+%04x %08x -> %08x\n", cmu_g3d_offs[i], before[i], now);
+	}
+	pr_info("g3dcycle: done\n");
+out:
+	if (cmu)
+		iounmap(cmu);
+	if (pll)
+		iounmap(pll);
+}
+
 static int exynos_pd_probe(struct platform_device *pdev)
 {
 	const struct exynos_pm_domain_config *pm_domain_cfg;
@@ -206,8 +283,16 @@ static int exynos_pd_probe(struct platform_device *pdev)
 	 * (Exynos 990 G3D) is powered up once and never powered off; drop
 	 * this when that notification is ported.
 	 */
+	pr_info("%s: initial state %s\n", pd->pd.name, on ? "on" : "off");
+	if (of_property_read_bool(np, "samsung,exynos990-g3d-seq")) {
+		exynos990_g3d_initial_on = on;
+		if (on && of_property_read_bool(np, "samsung,exynos990-g3d-restart"))
+			exynos990_g3d_restart(pd);
+	}
 	if (of_property_read_bool(np, "samsung,keep-on")) {
 		if (!on) {
+			if (of_property_read_bool(np, "samsung,exynos990-g3d-seq"))
+				exynos990_g3d_pre_on(pd);
 			ret = exynos_pd_power_on(&pd->pd);
 			if (ret)
 				return ret;
