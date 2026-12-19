@@ -42,9 +42,10 @@ jobs:
             gcc -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I include "$src" |
               dtc -I dts -O dtb -@ -o "$artifact/$dtb" -
             test "$(fdtget -t s "$artifact/$dtb" / compatible)" = "samsung,$code samsung,exynos990"
-            if [[ "$needs_memory" == true || "$code" == r8s ]]; then
-              for node in ufs@13100000 phy@13104000 usb@10e00000; do
-                test "$(fdtget -t s "$artifact/$dtb" "/soc@0/$node" status)" = okay
+            ufs_node="$(jq -r --arg code "$code" '.[$code].ufs_node // empty' "$manifest")"
+            if [[ "$needs_memory" == true || -n "$ufs_node" ]]; then
+              for node in "${ufs_node:-/soc@0/ufs@13100000}" /soc@0/phy@13104000 /soc@0/usb@10e00000; do
+                test "$(fdtget -t s "$artifact/$dtb" "$node" status)" = okay
               done
             fi
             if [[ "$needs_memory" == true ]]; then

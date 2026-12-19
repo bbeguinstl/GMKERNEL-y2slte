@@ -47,7 +47,7 @@
 		 * S-Boot's command line reaches the kernel. The clocks feeding
 		 * DECON have no consumer here: keep them on.
 		 */
-		bootargs = "console=tty0 loglevel=7 ignore_loglevel fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused panic=5 printk.devkmsg=on s3c2410_wdt.tmr_atboot=1 s3c2410_wdt.tmr_margin=60 sysctl.kernel.panic_on_rcu_stall=1";
+		bootargs = "console=tty0 loglevel=7 ignore_loglevel fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused panic=5 printk.devkmsg=on pstore.kmsg_bytes=16384 log_buf_len=2M s3c2410_wdt.tmr_atboot=1 s3c2410_wdt.tmr_margin=60 sysctl.kernel.panic_on_rcu_stall=1";
 
 		framebuffer0: framebuffer@f1000000 {
 			compatible = "simple-framebuffer";
@@ -178,12 +178,15 @@
 		/*
 		 * debug-snapshot log_kernel: the stock and Lineage Recovery
 		 * kernels show this buffer raw as /proc/last_kmsg on the next
-		 * boot, so a console written here is readable from the recovery.
+		 * boot. Keep a console and one shutdown/panic record in it.
 		 */
 		ramoops@fd910000 {
 			compatible = "ramoops";
 			reg = <0 0xfd910000 0 0x200000>;
-			console-size = <0x200000>;
+			record-size = <0x100000>;
+			console-size = <0x100000>;
+			/* Also dump orderly Android init reboots. */
+			max-reason = <4>;
 			no-map;
 		};
 
@@ -815,12 +818,18 @@
 
 /* S-Boot's running pipeline: page flips, and the EA8079 it lit as a DSI device */
 &decon0 {
+	memory-region = <&cont_splash_mem>;
 	status = "okay";
 
 	panel@0 {
 		compatible = "samsung,ea8079-r8s";
 		reg = <0>;
 	};
+};
+
+/* Keep G3D powered while the Mali driver and ACPM share the domain. */
+&pd_g3d {
+	samsung,keep-on;
 };
 
 &gpu {
@@ -1042,10 +1051,20 @@
 	status = "okay";
 };
 
-&usbdrd_dwc3 {
-	/* no role switch or extcon yet: a device, always */
-	dr_mode = "peripheral";
-	maximum-speed = "high-speed";
+/* Match the 10e00000.dwc3 UDC name used by Samsung Android. */
+/delete-node/ &usbdrd_dwc3;
+
+&usbdrd {
+	usbdrd_dwc3: dwc3@0 {
+		compatible = "snps,dwc3";
+		reg = <0x0 0x10000>;
+		interrupts = <GIC_SPI 310 IRQ_TYPE_LEVEL_HIGH>;
+		phys = <&usbdrd_phy 0>;
+		phy-names = "usb2-phy";
+		/* no role switch or extcon yet: a device, always */
+		dr_mode = "peripheral";
+		maximum-speed = "high-speed";
+	};
 };
 
 &usbdrd_phy {
@@ -1129,4 +1148,23 @@
 
 &gpu_95 {
 	temperature = <85000>;
+};
+
+&soc {
+	/* stock exynos9830-pm-domains.dtsi; the secure monitor restores its TZPC */
+	pd_ssp: power-domain@15862d80 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15862d80 0x20>;
+		#power-domain-cells = <0>;
+		label = "SSP";
+		samsung,tzpc-base = <0x18810204>;
+	};
+};
+
+/ {
+	/* CMSSP: /dev/ssp for the TEE keymaster */
+	ssp {
+		compatible = "samsung,exynos-ssp";
+		power-domains = <&pd_ssp>;
+	};
 };

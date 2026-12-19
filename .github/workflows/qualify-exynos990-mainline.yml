@@ -101,10 +101,14 @@ jobs:
               echo "::error file=$dtb::Unexpected compatible: $compatible"
               exit 1
             fi
-            if jq -e --arg code "$device" '.[$code].requires_memory_handoff == true' "$manifest" >/dev/null; then
-              for node in ufs@13100000 phy@13104000 usb@10e00000; do
-                test "$(fdtget -t s "$artifact/$dtb" "/soc@0/$node" status)" = "okay"
+            ufs_node="$(jq -r --arg code "$device" '.[$code].ufs_node // empty' "$manifest")"
+            needs_memory="$(jq -r --arg code "$device" '.[$code].requires_memory_handoff // false' "$manifest")"
+            if [[ "$needs_memory" == true || -n "$ufs_node" ]]; then
+              for node in "${ufs_node:-/soc@0/ufs@13100000}" /soc@0/phy@13104000 /soc@0/usb@10e00000; do
+                test "$(fdtget -t s "$artifact/$dtb" "$node" status)" = "okay"
               done
+            fi
+            if [[ "$needs_memory" == true ]]; then
               if fdtget -l "$artifact/$dtb" / | grep -Eq '^memory(@.*)?$'; then
                 echo "::error file=$dtb::Experimental board must take its memory map from the loader"
                 exit 1
@@ -112,9 +116,6 @@ jobs:
             fi
             printf '%s: %s\n' "$device" "$(fdtget -t s "$artifact/$dtb" / model)"
           done <<< "$targets"
-          for node in ufs@13100000 phy@13104000; do
-            test "$(fdtget -t s "$artifact/exynos990-r8s.dtb" "/soc@0/$node" status)" = "okay"
-          done
           install -m 644 "$manifest" "$artifact/devices.json"
           printf '%s\n' "$GITHUB_SHA" > "$artifact/source-commit"
           cd "$artifact"

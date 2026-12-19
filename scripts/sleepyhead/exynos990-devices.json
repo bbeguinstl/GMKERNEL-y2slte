@@ -3,6 +3,7 @@
     "family": "r8s",
     "model": "SM-G780F",
     "dtb": "exynos990-r8s.dtb",
+    "ufs_node": "/ufs@13100000",
     "boot_board": "SRPTF26B014KU",
     "dtbo_layout": [
       ["samsung,R8S EUR OPEN 00", 0, 1],
@@ -27,6 +28,7 @@
     "family": "x1s",
     "model": "SM-G980F",
     "dtb": "exynos990-x1slte.dtb",
+    "ufs_node": "/ufs@13100000",
     "boot_board": "SRPSJ28B018KU",
     "dtbo_layout": [
       ["samsung,X1SLTE mainline", 0, 4278190080]
