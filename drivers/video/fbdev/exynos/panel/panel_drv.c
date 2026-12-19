@@ -1022,6 +1022,14 @@ int panel_display_on(struct panel_device *panel)
 	}
 	state->disp_on = PANEL_DISPLAY_ON;
 
+	/*
+	 * The framework sets the brightness just before unblank, while the panel
+	 * is still off; stock's composer set it after. Apply it now, or the
+	 * panel stays at whatever the init sequence left (full bright here).
+	 */
+	if (state->cur_state == PANEL_STATE_NORMAL)
+		panel_update_brightness(panel);
+
 #ifdef CONFIG_EXTEND_LIVE_CLOCK
 	if (panel->state.cur_state == PANEL_STATE_ALPM) {
 		usleep_range(33400, 33500);

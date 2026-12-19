@@ -932,6 +932,14 @@ static int panel_bl_update_status(struct backlight_device *bd)
 	ret = panel_update_brightness(panel);
 	panel_wake_unlock(panel);
 
+	/*
+	 * The framework sets the brightness just before unblank. The value is
+	 * kept in props and the panel init sequence applies it, so don't fail
+	 * the write (the lights HAL turns -EIO into an exception).
+	 */
+	if (ret == -EIO && !IS_PANEL_ACTIVE(panel))
+		ret = 0;
+
 	return ret;
 }
 
@@ -1033,6 +1041,13 @@ int panel_bl_probe(struct panel_device *panel)
 		panel_bl->subdev[id].sz_brt_cache_tbl = size;
 	}
 #endif
+	/*
+	 * Fill props with the default now: display mode changes resend the
+	 * brightness from props, and with 0 there the panel sat at its minimum
+	 * from the first unblank until the first brightness update.
+	 */
+	panel_bl->subdev[PANEL_BL_SUBDEV_TYPE_DISP].brightness = UI_DEF_BRIGHTNESS;
+	panel_bl_set_brightness(panel_bl, PANEL_BL_SUBDEV_TYPE_DISP, 0);
 	panel_info("done\n");
 err:
 	mutex_unlock(&panel_bl->lock);
