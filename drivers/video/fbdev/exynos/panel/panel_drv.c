@@ -452,7 +452,7 @@ static int cmd_v4l2_mafpc_dev(struct panel_device *panel, int cmd, void *param)
 	return ret;
 }
 
-static int __mafpc_match_dev(struct device *dev, void *data)
+static int __mafpc_match_dev(struct device *dev, const void *data)
 {
 	struct mafpc_device *mafpc;
 	struct panel_device *panel = (struct panel_device *)data;

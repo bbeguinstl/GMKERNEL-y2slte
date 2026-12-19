@@ -131,3 +131,10 @@
 		bits-per-word = <8>;
 	};
 };
+
+/ {
+	/* DDI pixel compensation (mAFPC) image loader, as stock */
+	mafpc_0: mafpc_0 {
+		compatible = "samsung,panel-mafpc";
+	};
+};
