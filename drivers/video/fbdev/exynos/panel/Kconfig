@@ -210,3 +210,4 @@ source "drivers/video/fbdev/exynos/panel/s6e3hab/Kconfig"
 
 
 
+source "drivers/video/fbdev/exynos/panel/ea8079/Kconfig"

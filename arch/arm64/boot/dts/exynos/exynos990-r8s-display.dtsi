@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-2.0
+/* Galaxy S20 FE Exynos EA8079 panel and S-Boot splash handover. */
+
+#define DPU30_SIZE_CELLS 2
+#include "exynos990-dpu30.dtsi"
+
+/ {
+	ea8079: ea8079_ddi {
+		id = <0x800040>;
+		mode = <2>;	/* 0: video mode, 1: DP command mode, 2: MIPI command mode */
+		resolution = <1080 2400>;
+		size = <67 150>;	/* 67.284 * 149.52 */
+		timing,refresh = <60>;
+		timing,h-porch = <2 2 2>;
+		timing,v-porch = <15 3 1>;
+		timing,dsi-hs-clk = <1110>;	/* <1110> - <2 171 2 -15124> */
+		timing,pmsk = <
+			0x02 0xAB 0x02 0xC4EC	/* p m s k */
+			0x0 0x0 0x0 0x0	/* mfr mrr sel_pf icp */
+			0x0 0x0 0x0 0x0	/* afc_enb extafc feed_en fsel */
+			0x0 0x0          	/* fout_mask rsel */
+			>;
+		timing,dsi-escape-clk = <20>;
+		mic_en = <0>;			/* 0: Disable, 1: Enable */
+		mic_ratio = <2>;		/* 0: 1/2 mic, 1: 1/3 mic */
+		mic_ver = <2>;			/* 0: mic v1.1, 1: v1.2, 2: v2.0 */
+		type_of_ddi = <0>;		/* 0: Samsung Mobile, 1: MAGNA, 2: Normal(Etc) */
+		dsc_en = <1>;			/* 0: Disable, 1: Enable */
+		dsc_cnt = <2>;			/* used DSC count */
+		dsc_slice_num = <2>;		/* count of dsc slice */
+		dsc_slice_h = <40>;		/* height of dsc slice */
+		data_lane = <4>;		/* number of using data lane */
+		cmd_underrun_cnt = <7494>;	/* for underrun detect*/
+		mres_en = <1>;
+		mres_number = <1>;
+		mres_width = <1080>;
+		mres_height = <2400>;
+		mres_dsc_width = <540>;
+		mres_dsc_height = <40>;
+		mres_dsc_en = <1>;
+		default_mode = <0>;
+		display_mode = <1080 2400 60 7494 1 540 40>;
+		hdr_num = <3>;			/* max: 4 */
+		hdr_type = <2 3 4 0>;		/* 1: DOLBY_VISION, 2: HDR10, 3: HLG */
+		hdr_max_luma = <4000000>;	/* 400 */
+		hdr_max_avg_luma = <1200000>;	/* 120 */
+		hdr_min_luma = <5>;		/* 0.0005 */
+		color_mode = <0 7 9>;  /* color mode : NATIVE, SRGB, P3 */
+	};
+
+	r8s_ea8079_panel_display_modes: panel-display-modes {
+		native-mode = <&r8s_ea8079_panel_display_mode_1080x2400_60hs>;
+		exposed-mode = <&r8s_ea8079_panel_display_mode_1080x2400_60hs>;
+
+		r8s_ea8079_panel_display_mode_1080x2400_60hs:
+		r8s_ea8079_panel_display_mode_1080x2400_60hs {
+			id = PANEL_DISPLAY_MODE_1080x2400_60HS;
+			width = <1080>;
+			height = <2400>;
+			/* timing parameters */
+			refresh_rate = <60>;			/* logical refresh rate */
+			refresh_mode = <1>;				/* 0:NS, 1:HS */
+			panel_refresh_rate = <60>;		/* panel internal refresh rate */
+			panel_refresh_mode = <1>;		/* 0:NS, 1:HS */
+			panel_te_st = <0>;				/* te rising */
+			panel_te_ed = <0>;				/* te falling */
+			panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+			panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+			/* dsc parameters */
+			dsc_en = <1>;			/* 0:Disable, 1:Enable */
+			dsc_cnt = <2>;			/* used DSC count */
+			dsc_slice_num = <2>;	/* count of dsc slice */
+			dsc_slice_w = <540>;	/* width of dsc slice */
+			dsc_slice_h = <40>;	/* height of dsc slice */
+			/* dsi parameters */
+			cmd_lp_ref = <7494>;
+		};
+	};
+};
+
+&panel_0 {
+	ddi_id = <0x800040>;
+	lcd_info = <&ea8079>;
+};
+
+&dsim_0 {
+	iommus = <&sysmmu_dpu0>, <&sysmmu_dpu1>, <&sysmmu_dpu2>;
+	memory-region = <&cont_splash_mem>;
+};
+
+&cont_splash_mem {
+	compatible = "exynos,fb_handover";
+	/* 1080 x 2400 x 4 bytes, rounded up to a page. */
+	iommu-addresses = <&dsim_0 0x0 0xf1000000 0x9e4000>;
+};
+
+&panel_drv_0 {
+	status = "okay";
+	ddi_info = <&ea8079>;
+
+	decon_board = <&decon_board_ea8079>;
+
+	decon_board_ea8079: decon_board_ea8079 {
+			gpio_lcd_rst = <&gpa3 4 0>;
+			gpio_lcd_power = <&gpb2 7 0>;
+
+			panel_power_enable {
+				type =
+				"gpio,high",	"gpio_lcd_power",
+				"delay,usleep",	"10000",
+				"gpio,high",	"gpio_lcd_rst",
+				"delay,usleep",	"10000";
+			};
+
+			panel_power_disable {
+				type =
+				"gpio,low",	"gpio_lcd_rst",
+				"delay,usleep",	"10000",
+				"gpio,low",	"gpio_lcd_power";
+			};
+	};
+
+	gpios {
+		conn-det {
+			name = "conn-det";
+			gpios = <&gpa0 0 0>; 	/* 0:OK, 1:NOK (detach) */
+			dir = <1>;  				/* IN */
+			irq-type = <0x00002001>;	/* RISING EDGE | ONE_SHOT */
+		};
+
+		disp-det {
+			name = "disp-det";
+			gpios = <&gpm17 0 1>;  /* 0:OK, 1:NOK(active) */
+			dir = <1>;  /* IN */
+			irq-type = <0x2>;   /* FALLING EDGE */
+		};
+
+		pcd {
+			name = "pcd";
+			gpios = <&gpa1 1 1>;	/* 0:NOK(PCD) 1:OK */
+			dir = <1>;				/* IN */
+			irq-type = <0x2>;		/* FALLING EDGE */
+		};
+
+		err-fg {
+			name = "err-fg";
+			gpios = <&gpa3 5 0>; 		/* 0:NOK(active) 1:OK */
+			dir = <1>;  				/* IN */
+			irq-type = <0x00002001>;	/* RISING EDGE | ONE_SHOT */
+		};
+	};
+
+	regulators {
+	};
+
+	panel-lookup {
+		panel-name = "ea8079_r8s_dv", "ea8079_r8s_default";
+		panel-ddi-info = <&ea8079>;
+		panel-display-modes = <&r8s_ea8079_panel_display_modes>;
+		panel-lut = <
+			0x800040 0xF000FF 0 0
+			0x800041 0xF000FF 0 0
+			0x800040 0xF000F0 1 0
+			0x000000 0x000000 1 0
+		>;
+	};
+};

@@ -816,16 +816,16 @@
 	};
 };
 
-/* S-Boot's running pipeline: page flips, and the EA8079 it lit as a DSI device */
-&decon0 {
-	memory-region = <&cont_splash_mem>;
-	status = "okay";
-
-	panel@0 {
-		compatible = "samsung,ea8079-r8s";
-		reg = <0>;
-	};
+/* Legacy DPU30 owns the display resources and /dev/graphics/fb0. */
+&framebuffer0 {
+	status = "disabled";
 };
+
+&decon0 {
+	status = "disabled";
+};
+
+#include "exynos990-r8s-display.dtsi"
 
 /* Keep G3D powered while the Mali driver and ACPM share the domain. */
 &pd_g3d {

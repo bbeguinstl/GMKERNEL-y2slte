@@ -1,0 +1,451 @@
+// SPDX-License-Identifier: GPL-2.0
+/* Shared Exynos 990 DECON, DPP, DSIM and SysMMUs for the fbdev ABI. */
+
+#include <dt-bindings/display/exynos-display.h>
+#include <dt-bindings/display/panel-display.h>
+#include <dt-bindings/clock/samsung,exynos990.h>
+
+/* x1slte uses one size cell at the root; r8s uses two. */
+#ifndef DPU30_SIZE_CELLS
+#define DPU30_SIZE_CELLS 1
+#define DPU30_SIZE(size) size
+#else
+#define DPU30_SIZE(size) 0x0 size
+#endif
+
+/ {
+	aliases {
+		panel0 = &panel_0;
+		panel_drv0 = &panel_drv_0;
+		dpp0 = &dpp_0;
+		dpp1 = &dpp_1;
+		dpp2 = &dpp_2;
+		dpp3 = &dpp_3;
+		dpp4 = &dpp_4;
+		dpp5 = &dpp_5;
+		dpp6 = &dpp_6;
+		dsim0 = &dsim_0;
+		decon0 = &decon_f;
+		decon1 = &decon_s;
+		decon2 = &decon_t;
+	};
+
+	/* DPU SysMMUs (stock exynos9830-sysmmu.dtsi), on the mainline exynos-iommu */
+	sysmmu_dpu0: iommu@19100000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x0 0x19100000 DPU30_SIZE(0x9000)>;
+		interrupts = <GIC_SPI 276 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&oscclk>;	/* gate left on by S-Boot; no CMU_DPU driver */
+		clock-names = "sysmmu";
+		#iommu-cells = <0>;
+	};
+
+	sysmmu_dpu1: iommu@19110000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x0 0x19110000 DPU30_SIZE(0x9000)>;
+		interrupts = <GIC_SPI 279 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&oscclk>;
+		clock-names = "sysmmu";
+		#iommu-cells = <0>;
+	};
+
+	sysmmu_dpu2: iommu@19120000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x0 0x19120000 DPU30_SIZE(0x9000)>;
+		interrupts = <GIC_SPI 282 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&oscclk>;
+		clock-names = "sysmmu";
+		#iommu-cells = <0>;
+	};
+
+
+	dpp_0: dpp@19091000 {	/* GF0_L0 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		/* DPU_DMA, DPP, DPU_DMA_COMMON */
+		reg = <0x0 0x19091000 DPU30_SIZE(0x1000)>, <0x0 0x19041000 DPU30_SIZE(0x1000)>, <0x0 0x19090000 DPU30_SIZE(0x110)>;
+		/* DPU_DMA IRQ, DPP IRQ */
+		interrupts = <GIC_SPI 261 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 268 IRQ_TYPE_LEVEL_HIGH>;
+		/* Each bit indicates DPP attribute */
+		/* 0:AFBC 1:BLOCK 2:FLIP 3:ROT 4:CSC 5:SCALE 6:HDR 7:C_HDR 8:C_HDR10 9:WCG 10:SBWC */
+		/* 16:IDMA 17:ODMA 18:DPP */
+		/* DPP[18]/IDMA[16]/FLIP[2]/BLOCK[1]/AFBC[0] */
+		attr = <0x50007>;
+		port = <0>; /* AXI port number */
+
+		/* HW restriction */
+		src_f_w = <16 65534 1>;
+		src_f_h = <16 8190 1>;
+		src_w = <16 4096 1>;
+		src_h = <16 4096 1>;
+		src_xy_align = <1 1>;
+
+		dst_f_w = <16 8190 1>;
+		dst_f_h = <16 8190 1>;
+		dst_w = <16 4096 1>;
+		dst_h = <16 4096 1>;
+		dst_xy_align = <1 1>;
+
+		blk_w = <4 4096 1>;
+		blk_h = <1 4096 1>;
+		blk_xy_align = <1 1>;
+
+		src_h_rot_max = <2160>;
+
+		/* 1: scale X, 2: 1/2x scale down, 4: 1/4x scale down */
+		scale_down = <1>;
+		/* 1: scale X, 2: 2x scale up, 4: 4x scale up */
+		scale_up = <1>;
+
+		/* supported format count */
+		fmt_cnt = <6>;
+		/* supported format list */
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102>;
+	};
+
+
+	dpp_1: dpp@19092000 {	/* GF1_L1 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19092000 DPU30_SIZE(0x1000)>, <0x0 0x19042000 DPU30_SIZE(0x1000)>;
+		interrupts = <GIC_SPI 262 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 269 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16]/FLIP[2]/BLOCK[1]/AFBC[0] */
+		attr = <0x50007>;
+		port = <1>;
+		scale_down = <1>;
+		scale_up = <1>;
+		fmt_cnt = <6>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102>;
+	};
+
+
+	dpp_2: dpp@19093000 {	/* VG_L2 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19093000 DPU30_SIZE(0x1000)>, <0x0 0x19043000 DPU30_SIZE(0x1000)>;
+		interrupts = <GIC_SPI 263 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 270 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16]/CSC[4]/FLIP[2]/BLOCK[1] */
+		attr = <0x50016>;
+		port = <2>;
+		scale_down = <1>;
+		scale_up = <1>;
+		fmt_cnt = <23>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010>;
+	};
+
+
+	dpp_3: dpp@19094000 {	/* VGS_L3 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19094000 DPU30_SIZE(0x1000)>, <0x0 0x19044000 DPU30_SIZE(0x1000)>;
+		interrupts = <GIC_SPI 264 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 271 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16]/SBWC[10]/SCALE[5]/CSC[4]/FLIP[2]/BLOCK[1] */
+		attr = <0x50436>;
+		port = <2>;
+		scale_down = <2>;
+		scale_up = <8>;
+		fmt_cnt = <29>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010 DECON_PIXEL_FORMAT_NV12M_SBWC_8B
+			DECON_PIXEL_FORMAT_NV12M_SBWC_10B DECON_PIXEL_FORMAT_NV21M_SBWC_8B
+			DECON_PIXEL_FORMAT_NV21M_SBWC_10B DECON_PIXEL_FORMAT_NV12N_SBWC_8B
+			DECON_PIXEL_FORMAT_NV12N_SBWC_10B>;
+	};
+
+
+	dpp_4: dpp@19095000 {	/* VGF_L4 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19095000 DPU30_SIZE(0x1000)>, <0x0 0x19045000 DPU30_SIZE(0x1000)>;
+		interrupts = <GIC_SPI 265 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 272 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16]/CSC[4]/FLIP[2]/BLOCK[1]/AFBC[0] */
+		attr = <0x50017>;
+		port = <1>;
+		scale_down = <1>;
+		scale_up = <1>;
+		fmt_cnt = <23>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010>;
+	};
+
+
+	dpp_5: dpp@19096000 {	/* VGRFS_L5 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19096000 DPU30_SIZE(0x1000)>, <0x0 0x19046000 DPU30_SIZE(0x1000)>;
+		interrupts = <GIC_SPI 266 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 273 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16] */
+		/* SBWC[10]/SCALE[5]/CSC[4]/ROT[3]/FLIP[2]/BLOCK[1]/AFBC[0] */
+		attr = <0x5043F>;
+		port = <0>;
+		scale_down = <2>;
+		scale_up = <8>;
+		fmt_cnt = <29>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010 DECON_PIXEL_FORMAT_NV12M_SBWC_8B
+			DECON_PIXEL_FORMAT_NV12M_SBWC_10B DECON_PIXEL_FORMAT_NV21M_SBWC_8B
+			DECON_PIXEL_FORMAT_NV21M_SBWC_10B DECON_PIXEL_FORMAT_NV12N_SBWC_8B
+			DECON_PIXEL_FORMAT_NV12N_SBWC_10B>;
+	};
+
+
+	dpp_6: dpp@19097000{
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19097000 DPU30_SIZE(0x1000)>, <0x0 0x19080000 DPU30_SIZE(0x1000)>;
+		interrupts = <GIC_SPI 267 IRQ_TYPE_LEVEL_HIGH>;
+		/* WBMUX[19]/ODMA[17]/CSC[4] */
+		attr = <0xA0010>;
+		port = <2>;
+		scale_down = <1>;
+		scale_up = <1>;
+		fmt_cnt = <21>;
+		fmt = <DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010>;
+
+		/*
+		 * dpp_6 is used for writeback. It means dpp_6 becomes
+		 * output device of DECON. The output device has to manage
+		 * power domain, clock and sysmmu control
+		 */
+		clock-names = "aclk";
+		clocks = <&cmu_top CLK_DOUT_CMU_DPU>;
+	};
+
+
+	disp_ss: disp_ss@16010000 {
+		compatible = "samsung,exynos9-disp_ss";
+		reg = <0x0 0x19021000 DPU30_SIZE(0x10)>;
+	};
+
+
+	mipi_phy_dsim0_m4m4: dphy_m4m4_dsim0@190e0000 {
+		compatible = "samsung,mipi-phy-m4m4-top";
+		samsung,pmu-syscon = <&pmu_system_controller>;
+		isolation = <0x0710>;
+		owner = <0>; /* 0: DSI_0 1: DSI_1 */
+		#phy-cells = <1>;
+	};
+
+
+	dsim_0: dsim@190c0000 {
+		compatible = "samsung,exynos9-dsim";
+		/* DSIM0, DCPHY_M4M4_TOP, DCPHY_M4M4_COMMON */
+		reg = <0x0 0x190C0000 DPU30_SIZE(0x300)>, <0x0 0x190E0100 DPU30_SIZE(0x700)>, <0x0 0x190E0000 DPU30_SIZE(0x100)>;
+		interrupts = <GIC_SPI 274 IRQ_TYPE_LEVEL_HIGH>;
+
+		/* clock */
+		clock-names = "aclk";
+		clocks = <&cmu_top CLK_DOUT_CMU_DPU>;
+
+		 phys = <&mipi_phy_dsim0_m4m4 0>;
+		 phy-names = "dsim_dphy";
+	};
+
+
+	panel_0: panel_0 {
+		compatible = "samsung,exynos-panel";
+	};
+
+
+	panel_drv_0: panel_drv@0 {
+		compatible = "samsung,panel-drv";
+	};
+
+
+	decon_f: decon_f@19050000 {
+		compatible = "samsung,exynos9-decon";
+		#pb-id-cells = <4>;
+		reg = <0x0 0x19050000 DPU30_SIZE(0x10000)>;
+
+		/* interrupt num : FRAME_START, FRMAE_DONE, EXTRA, GPIO_PERIC1(EXT_INT_TE: GPD0[0]) */
+		interrupts = <GIC_SPI 254 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 253 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 252 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 417 IRQ_TYPE_LEVEL_HIGH>;
+
+		/* pinctrl */
+
+		pinctrl-names = "hw_te_on", "hw_te_off";
+		pinctrl-0 = <&decon_f_te_on>;
+		pinctrl-1 = <&decon_f_te_off>;
+
+		max_win = <6>;
+		default_win = <5>;
+		default_ch = <0>;
+		psr_mode = <2>;         /* 0: video mode, 1: DP command mode, 2: MIPI command mode */
+		trig_mode = <0>;        /* 0: hw trigger, 1: sw trigger */
+		dsi_mode = <0>;         /* 0: single dsi, 1: dual dsi */
+
+		/* 0: DSI, 1: eDP, 2:HDMI, 3: WB */
+		out_type = <0>;
+		/* 0: DSI0, 1: DSI1, 2: DSI2 */
+		out_idx = <0>;
+
+		/* pixel per clock */
+		ppc = <2>;
+		line_mem_cnt = <4>;
+		cycle_per_line = <8>;   /* 4ppc */
+
+		chip_ver = <9830>;
+
+		dpp_cnt = <7>;
+		dsim_cnt = <2>;
+		decon_cnt = <3>;
+		cursor_margin = <5>;
+
+		#address-cells = <2>;
+		#size-cells = <DPU30_SIZE_CELLS>;
+		ranges;
+
+		/* EINT for TE */
+		 gpios = <&gpc0 4 0>;	/* TE; the 4.19 cell held the EINT function */
+		/* sw te pending register */
+		te_eint {
+			/* NWEINT_GPC0_PEND */
+			reg = <0x0 0x10730a14 DPU30_SIZE(0x4)>;
+		};
+	};
+
+
+	decon_s: decon_s@19060000 {
+		compatible = "samsung,exynos9-decon";
+		#pb-id-cells = <4>;
+		reg = <0x0 0x19060000 DPU30_SIZE(0x10000)>;
+
+		/* interrupt num : FRAME_START, FRMAE_DONE, EXTRA */
+		interrupts = <GIC_SPI 257 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 256 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 255 IRQ_TYPE_LEVEL_HIGH>;
+
+		max_win = <6>;
+		default_win = <3>;
+		default_ch = <1>;
+		psr_mode = <0>;         /* 0: video mode, 1: DP command mode, 2: MIPI command mode */
+		trig_mode = <0>;        /* 0: hw trigger, 1: sw trigger */
+		dsi_mode = <0>;         /* 0: single dsi, 1: dual dsi */
+
+		/* 0: DSI, 1: eDP, 2:DP */
+		out_type = <2>;
+		/* 0: DSI0, 1: DSI1, 2: DSI2 */
+		out_idx = <0>;
+
+		/* pixel per clock */
+		ppc = <2>;
+		line_mem_cnt = <4>;
+		cycle_per_line = <8>;   /* 4ppc */
+
+		chip_ver = <9830>;
+
+		dpp_cnt = <7>;
+		dsim_cnt = <2>;
+		decon_cnt = <3>;
+		cursor_margin = <40>;
+
+		#address-cells = <2>;
+		#size-cells = <DPU30_SIZE_CELLS>;
+		ranges;
+	};
+
+
+	decon_t: decon_t@19070000 {
+		compatible = "samsung,exynos9-decon";
+		#pb-id-cells = <4>;
+		reg = <0x0 0x19070000 DPU30_SIZE(0x10000)>;
+
+		/* interrupt num : FRAME_START, FRMAE_DONE, EXTRA */
+		interrupts = <GIC_SPI 260 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 259 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 258 IRQ_TYPE_LEVEL_HIGH>;
+
+		max_win = <6>;
+		default_win = <4>;
+		default_ch = <2>;
+		psr_mode = <0>;         /* 0: video mode, 1: DP command mode, 2: MIPI command mode */
+		trig_mode = <0>;        /* 0: hw trigger, 1: sw trigger */
+		dsi_mode = <0>;         /* 0: single dsi, 1: dual dsi */
+
+		/* 0: DSI, 1: eDP, 2:DP */
+		out_type = <2>;
+		/* 0: DSI0, 1: DSI1, 2: DSI2 */
+		out_idx = <0>;
+
+		/* pixel per clock */
+		ppc = <2>;
+		line_mem_cnt = <4>;
+		cycle_per_line = <8>;   /* 4ppc */
+
+		chip_ver = <9830>;
+
+		dpp_cnt = <7>;
+		dsim_cnt = <2>;
+		decon_cnt = <3>;
+
+		#address-cells = <2>;
+		#size-cells = <DPU30_SIZE_CELLS>;
+		ranges;
+	};
+};
+
+#undef DPU30_SIZE
+#undef DPU30_SIZE_CELLS

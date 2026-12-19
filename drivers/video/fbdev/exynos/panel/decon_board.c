@@ -19,6 +19,9 @@
 #include <linux/blkdev.h>
 #include "../../../../pinctrl/core.h"
 
+#include <linux/pinctrl/consumer.h>
+#include <linux/sched/clock.h>
+
 #include "decon_board.h"
 
 /*
