@@ -366,6 +366,8 @@
 						regulator-min-microvolt = <1800000>;
 						regulator-max-microvolt = <1800000>;
 						regulator-boot-on;
+						/* shortcut: sec_ts takes them by name before the S2DOS05 probes and gets dummies, so late cleanup cut them (touch died at ~34 s); upgrade when sec_ts gets real supplies */
+						regulator-always-on;
 					};
 
 					ldo3 {
@@ -373,6 +375,8 @@
 						regulator-min-microvolt = <3000000>;
 						regulator-max-microvolt = <3000000>;
 						regulator-boot-on;
+						/* shortcut: sec_ts takes them by name before the S2DOS05 probes and gets dummies, so late cleanup cut them (touch died at ~34 s); upgrade when sec_ts gets real supplies */
+						regulator-always-on;
 					};
 				};
 			};
