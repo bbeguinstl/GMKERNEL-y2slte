@@ -11,6 +11,14 @@ config PHY_EXYNOS_DP_VIDEO
 	help
 	  Support for Display Port PHY found on Samsung Exynos SoCs.
 
+config PHY_EXYNOS_MIPI_DSIM
+	bool "Exynos 990 MIPI DSI D-PHY (4.19 BSP)"
+	depends on ARCH_EXYNOS && OF
+	select GENERIC_PHY
+	select MFD_SYSCON
+	help
+	  D-PHY of the Exynos 990 DSIM, used by the legacy DPU (DECON fbdev) driver.
+
 config PHY_EXYNOS_MIPI_VIDEO
 	tristate "S5P/Exynos SoC series MIPI CSI-2/DSI PHY driver"
 	depends on HAS_IOMEM

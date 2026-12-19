@@ -12,11 +12,13 @@
 static inline void mali_exynos_update_job_load(struct kbase_jd_atom *katom, ktime_t *end_timestamp) {}
 static inline int mali_exynos_set_pm_state_resume_begin(void) { return 0; }
 static inline int mali_exynos_set_pm_state_resume_end(void) { return 0; }
-static inline void mali_exynos_coherency_reg_map(void) {}
-static inline void mali_exynos_coherency_reg_unmap(void) {}
-static inline void mali_exynos_coherency_set_coherency_feature(void) {}
-static inline void mali_exynos_llc_set_aruser(void) {}
-static inline void mali_exynos_llc_set_awuser(void) {}
+/* SYSREG_G3D coherency/LLC hints: mali_exynos_coherency.c */
+void mali_exynos_coherency_reg_map(void);
+void mali_exynos_coherency_reg_unmap(void);
+void mali_exynos_coherency_set_coherency_feature(void);
+void mali_exynos_llc_set_aruser(void);
+void mali_exynos_llc_set_awuser(void);
+void mali_exynos_sysreg_dump(const char *why);
 static inline void mali_exynos_update_jobslot_util(int slot, bool gpu_active, u32 ns_time) {}
 static inline void mali_exynos_set_jobslot_status(int slot, bool is_active) {}
 static inline int mali_exynos_set_count(struct kbase_jd_atom *katom, u32 status, bool stop) { return 0; }

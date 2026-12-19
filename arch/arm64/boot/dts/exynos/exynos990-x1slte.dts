@@ -186,16 +186,22 @@
 	#size-cells = <1>;
 };
 
-/* Adopt the S-Boot scanout before adding S6E3HAB panel commands. */
+/*
+ * The display is driven by the legacy DPU fbdev driver (exynos990-x1slte-display.dtsi),
+ * whose fb0 ABI the One UI composer HAL needs; keep the DRM handover and the
+ * simple-framebuffer off so nothing else claims the DECON or the splash.
+ */
 &decon0 {
 	compatible = "samsung,exynos990-x1slte-decon-handover";
-	memory-region = <&cont_splash_mem>;
-	status = "okay";
+	status = "disabled";
 };
 
 &framebuffer0 {
 	reg = <0 0xf1000000 (1440 * 3200 * 4)>;
+	status = "disabled";
 };
+
+#include "exynos990-x1slte-display.dtsi"
 
 / {
 	/* TEEgris v4 event and panic SPIs, as in the stock exynos9830.dts. */
@@ -258,5 +264,122 @@
 		mode-download = <0x12345601>;
 		mode-recovery = <0x12345604>;
 		mode-bootloader = <0x1234560d>;
+	};
+};
+
+/*
+ * Touch: SEC_TS Y79A on vendor hsi2c15 (4.19 exynos9830-hubble(x1)_input_common.dtsi).
+ * Its rails tsp_io/tsp_avdd are S2DOS05 LDO2/LDO3 (hsi2c_4 below).
+ */
+&pinctrl_alive {
+	attn_irq: attn-irq-pins {
+		samsung,pins = "gpa1-0";
+		samsung,pin-function = <0xf>;
+		samsung,pin-pud = <0>;
+		samsung,pin-drv = <0>;
+	};
+
+	attn_input: attn-input-pins {
+		samsung,pins = "gpa1-0";
+		samsung,pin-function = <0>;
+		samsung,pin-pud = <1>;
+	};
+};
+
+&usi_i2c_peric1_7 {
+	status = "okay";
+};
+
+&hsi2c_15 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	touchscreen@48 {
+		compatible = "sec,sec_ts";
+		reg = <0x48>;
+		pinctrl-names = "on_state", "off_state";
+		pinctrl-0 = <&attn_irq>;
+		pinctrl-1 = <&attn_input>;
+		sec,irq_gpio = <&gpa1 0 0>;
+		sec,irq_type = <8200>;
+		sec,max_coords = <4096 4096>;
+		sec,area-size = <133 266 341>;
+		sec,regulator_dvdd = "tsp_io";
+		sec,regulator_avdd = "tsp_avdd";
+		sec,regulator_boot_on;
+		sec,firmware_name = "tsp_sec/y79a_x1.bin";
+		sec,tclm_level = <2>;
+		sec,afe_base = <0x0117>;
+		sec,bringup = <1>;	/* never flash the touch IC firmware from this kernel */
+		support_dex_mode;
+		enable_settings_aot;
+		support_ear_detect_mode;
+		sync-reportrate-120 = "Y";
+		support_fod;
+		support_vrr;
+		support_open_short_test;
+	};
+};
+
+/*
+ * S2DOS05 display/touch PMIC on vendor hsi2c_4 (PERIC0 USI02 in I2C mode,
+ * 4.19 exynos9830-x1s_pm_21.dtsi). Only the touch LDOs are described: the
+ * panel rails (buck, ldo1, ldo4) stay as S-Boot left them, untouched.
+ */
+&soc {
+	usi_i2c_peric0_2: usi@105900c0 {
+		compatible = "samsung,exynos850-usi";
+		reg = <0x105900c0 0x20>;
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		clocks = <&cmu_peric0 CLK_GOUT_PERIC0_TOP0_PCLK_9>,
+			 <&cmu_peric0 CLK_GOUT_PERIC0_TOP0_IPCLK_9>;
+		clock-names = "pclk", "ipclk";
+		samsung,sysreg = <&sysreg_peric0 0x1014>;
+		samsung,mode = <USI_MODE_I2C>;
+
+		hsi2c_4: i2c@10590000 {
+			compatible = "samsung,exynosautov9-hsi2c";
+			reg = <0x10590000 0xc0>;
+			interrupts = <GIC_SPI 403 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&cmu_peric0 CLK_GOUT_PERIC0_TOP0_IPCLK_9>,
+				 <&cmu_peric0 CLK_GOUT_PERIC0_TOP0_PCLK_9>;
+			clock-names = "hsi2c", "hsi2c_pclk";
+			pinctrl-names = "default";
+			pinctrl-0 = <&hsi2c4_bus>;
+			clock-frequency = <400000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			pmic@60 {
+				compatible = "samsung,s2dos05";
+				reg = <0x60>;
+
+				regulators {
+					ldo2 {
+						regulator-name = "tsp_io";
+						regulator-min-microvolt = <1800000>;
+						regulator-max-microvolt = <1800000>;
+						regulator-boot-on;
+					};
+
+					ldo3 {
+						regulator-name = "tsp_avdd";
+						regulator-min-microvolt = <3000000>;
+						regulator-max-microvolt = <3000000>;
+						regulator-boot-on;
+					};
+				};
+			};
+		};
+	};
+};
+
+/ {
+	/* drops the LLC policy a stock kernel (TWRP) left in the APM, see drivers/misc/x1s_sci.c */
+	sci-reset {
+		compatible = "samsung,x1s-sci-reset";
+		samsung,acpm-ipc = <&acpm_ipc>;
 	};
 };

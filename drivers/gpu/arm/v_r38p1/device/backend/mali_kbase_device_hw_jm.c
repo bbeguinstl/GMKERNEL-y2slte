@@ -26,6 +26,7 @@
 #include <device/mali_kbase_device.h>
 #include <mali_kbase_reset_gpu.h>
 #include <mmu/mali_kbase_mmu.h>
+#include <mali_exynos_kbase_entrypoint.h>
 
 /**
  * kbase_report_gpu_fault - Report a GPU fault.
@@ -51,6 +52,17 @@ static void kbase_report_gpu_fault(struct kbase_device *kbdev, int multiple)
 		address);
 	if (multiple)
 		dev_warn(kbdev->dev, "There were multiple GPU faults - some have not been reported\n");
+	{
+		/* debug (x1slte): one dump late enough to stay in the 16K boot trace */
+		static int nfaults;
+
+		if (++nfaults == 60) {
+			dev_warn(kbdev->dev, "COHERENCY_ENABLE=%08x COHERENCY_FEATURES=%08x\n",
+				 kbase_reg_read(kbdev, GPU_CONTROL_REG(COHERENCY_ENABLE)),
+				 kbase_reg_read(kbdev, GPU_CONTROL_REG(COHERENCY_FEATURES)));
+			mali_exynos_sysreg_dump("fault60");
+		}
+	}
 
 }
 

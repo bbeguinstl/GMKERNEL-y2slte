@@ -35,7 +35,8 @@
  */
 #define PLATFORM_FUNCS (&platform_funcs)
 
-#define CLK_RATE_TRACE_OPS (&clk_rate_trace_ops)
+/* x1slte: clk_get_rate on the ACPM clock sleeps, and kbase calls it under a spinlock */
+#define CLK_RATE_TRACE_OPS (NULL)
 
 extern struct kbase_pm_callback_conf pm_callbacks;
 extern struct kbase_clk_rate_trace_op_conf clk_rate_trace_ops;

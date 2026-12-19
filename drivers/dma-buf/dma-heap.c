@@ -162,6 +162,23 @@ static struct dma_heap *exynos_ion_system_heap(void)
 	return NULL;
 }
 
+/*
+ * In-kernel ION allocation for the Exynos DPU (its fb0/window buffers).
+ * shortcut: every heap name maps to the system heap, like the ioctl above.
+ */
+struct dma_buf *ion_alloc_dmabuf(const char *heap_name, size_t len,
+				 unsigned int flags)
+{
+	struct dma_heap *heap = exynos_ion_system_heap();
+
+	if (!heap)
+		return ERR_PTR(-ENODEV);
+	if (!len || len > SIZE_MAX - (PAGE_SIZE - 1))
+		return ERR_PTR(-EINVAL);
+	return heap->ops->allocate(heap, PAGE_ALIGN(len), O_RDWR | O_CLOEXEC, 0);
+}
+EXPORT_SYMBOL_GPL(ion_alloc_dmabuf);
+
 static long exynos_ion_query(void __user *arg, struct dma_heap *heap)
 {
 	struct exynos_ion_heap_data system_heap = { .name = "ion_system_heap" };

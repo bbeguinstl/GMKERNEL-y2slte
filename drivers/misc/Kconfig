@@ -5,6 +5,18 @@
 
 menu "Misc devices"
 
+config X1S_SCI_RESET
+	bool "x1slte: drop the LLC region a stock kernel left in the APM"
+	depends on EXYNOS_ACPM_PROTOCOL
+
+config X1S_NO_SUSPEND
+	bool "x1s: block system suspend (resume is broken on this port)"
+	depends on PM_SLEEP
+
+config X1S_CAMERA_STUB
+	bool "x1s camera sensor-id sysfs stub (until the camera driver is ported)"
+	depends on ARCH_EXYNOS
+
 config SENSORS_LIS3LV02D
 	tristate
 	depends on INPUT

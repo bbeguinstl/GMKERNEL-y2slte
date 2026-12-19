@@ -205,21 +205,21 @@ static enum power_supply_property test_power_battery_props[] = {
 };
 
 static char *test_power_ac_supplied_to[] = {
-	"test_battery",
+	"battery",
 };
 
 static struct power_supply *test_power_supplies[TEST_POWER_NUM];
 
 static const struct power_supply_desc test_power_desc[] = {
 	[TEST_AC] = {
-		.name = "test_ac",
+		.name = "ac",
 		.type = POWER_SUPPLY_TYPE_MAINS,
 		.properties = test_power_ac_props,
 		.num_properties = ARRAY_SIZE(test_power_ac_props),
 		.get_property = test_power_get_ac_property,
 	},
 	[TEST_BATTERY] = {
-		.name = "test_battery",
+		.name = "battery",
 		.type = POWER_SUPPLY_TYPE_BATTERY,
 		.properties = test_power_battery_props,
 		.num_properties = ARRAY_SIZE(test_power_battery_props),
@@ -343,6 +343,11 @@ static void test_power_configure_battery_extension(bool enable)
 
 static int __init test_power_init(void)
 {
+	/* shortcut (x1slte): vendor sepolicy labels /sys/devices/battery/power_supply as sysfs_battery */
+	struct device *parent = root_device_register("battery");
+
+	if (IS_ERR(parent))
+		parent = NULL;
 	int i;
 	int ret;
 
@@ -350,7 +355,7 @@ static int __init test_power_init(void)
 	BUILD_BUG_ON(TEST_POWER_NUM != ARRAY_SIZE(test_power_configs));
 
 	for (i = 0; i < ARRAY_SIZE(test_power_supplies); i++) {
-		test_power_supplies[i] = power_supply_register(NULL,
+		test_power_supplies[i] = power_supply_register(parent,
 						&test_power_desc[i],
 						&test_power_configs[i]);
 		if (IS_ERR(test_power_supplies[i])) {

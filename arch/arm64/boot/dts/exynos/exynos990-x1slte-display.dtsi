@@ -1,0 +1,1018 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Exynos 990 DPU (DECON/DPP/DSIM) + S6E3HAB for the legacy fbdev driver.
+ * Generated from the stock 4.19 DT by gendts.py; vendor bindings, not upstream ones.
+ */
+
+#include <dt-bindings/display/exynos-display.h>
+#include <dt-bindings/display/panel-display.h>
+#include <dt-bindings/clock/samsung,exynos990.h>
+
+/ {
+	aliases {
+		panel0 = &panel_0;
+		panel_drv0 = &panel_drv_0;
+		dpp0 = &dpp_0;
+		dpp1 = &dpp_1;
+		dpp2 = &dpp_2;
+		dpp3 = &dpp_3;
+		dpp4 = &dpp_4;
+		dpp5 = &dpp_5;
+		dpp6 = &dpp_6;
+		dsim0 = &dsim_0;
+		decon0 = &decon_f;
+		decon1 = &decon_s;
+		decon2 = &decon_t;
+	};
+
+	/*
+	 * shortcut: fixed stand-ins for the S2DOS05 panel rails, which S-Boot
+	 * leaves on; panel off/LPM cannot cut power until the S2DOS05 is described.
+	 */
+	panel_vci: regulator-panel-vci {
+		compatible = "regulator-fixed";
+		regulator-name = "ddi-vci";
+		regulator-min-microvolt = <3000000>;
+		regulator-max-microvolt = <3000000>;
+		regulator-always-on;
+	};
+
+	panel_vdd3: regulator-panel-vdd3 {
+		compatible = "regulator-fixed";
+		regulator-name = "ddi-vdd3";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
+	panel_vddr: regulator-panel-vddr {
+		compatible = "regulator-fixed";
+		regulator-name = "ddr-vddr";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
+	panel_elvss: regulator-panel-elvss {
+		compatible = "regulator-fixed";
+		regulator-name = "elvss";
+		regulator-always-on;
+	};
+
+	/* DPU SysMMUs (stock exynos9830-sysmmu.dtsi), on the mainline exynos-iommu */
+	sysmmu_dpu0: iommu@19100000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x0 0x19100000 0x9000>;
+		interrupts = <GIC_SPI 276 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&oscclk>;	/* gate left on by S-Boot; no CMU_DPU driver */
+		clock-names = "sysmmu";
+		#iommu-cells = <0>;
+	};
+
+	sysmmu_dpu1: iommu@19110000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x0 0x19110000 0x9000>;
+		interrupts = <GIC_SPI 279 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&oscclk>;
+		clock-names = "sysmmu";
+		#iommu-cells = <0>;
+	};
+
+	sysmmu_dpu2: iommu@19120000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x0 0x19120000 0x9000>;
+		interrupts = <GIC_SPI 282 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&oscclk>;
+		clock-names = "sysmmu";
+		#iommu-cells = <0>;
+	};
+
+
+	dpp_0: dpp@19091000 {	/* GF0_L0 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		/* DPU_DMA, DPP, DPU_DMA_COMMON */
+		reg = <0x0 0x19091000 0x1000>, <0x0 0x19041000 0x1000>, <0x0 0x19090000 0x110>;
+		/* DPU_DMA IRQ, DPP IRQ */
+		interrupts = <GIC_SPI 261 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 268 IRQ_TYPE_LEVEL_HIGH>;
+		/* Each bit indicates DPP attribute */
+		/* 0:AFBC 1:BLOCK 2:FLIP 3:ROT 4:CSC 5:SCALE 6:HDR 7:C_HDR 8:C_HDR10 9:WCG 10:SBWC */
+		/* 16:IDMA 17:ODMA 18:DPP */
+		/* DPP[18]/IDMA[16]/FLIP[2]/BLOCK[1]/AFBC[0] */
+		attr = <0x50007>;
+		port = <0>; /* AXI port number */
+
+		/* HW restriction */
+		src_f_w = <16 65534 1>;
+		src_f_h = <16 8190 1>;
+		src_w = <16 4096 1>;
+		src_h = <16 4096 1>;
+		src_xy_align = <1 1>;
+
+		dst_f_w = <16 8190 1>;
+		dst_f_h = <16 8190 1>;
+		dst_w = <16 4096 1>;
+		dst_h = <16 4096 1>;
+		dst_xy_align = <1 1>;
+
+		blk_w = <4 4096 1>;
+		blk_h = <1 4096 1>;
+		blk_xy_align = <1 1>;
+
+		src_h_rot_max = <2160>;
+
+		/* 1: scale X, 2: 1/2x scale down, 4: 1/4x scale down */
+		scale_down = <1>;
+		/* 1: scale X, 2: 2x scale up, 4: 4x scale up */
+		scale_up = <1>;
+
+		/* supported format count */
+		fmt_cnt = <6>;
+		/* supported format list */
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102>;
+	};
+
+
+	dpp_1: dpp@19092000 {	/* GF1_L1 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19092000 0x1000>, <0x0 0x19042000 0x1000>;
+		interrupts = <GIC_SPI 262 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 269 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16]/FLIP[2]/BLOCK[1]/AFBC[0] */
+		attr = <0x50007>;
+		port = <1>;
+		scale_down = <1>;
+		scale_up = <1>;
+		fmt_cnt = <6>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102>;
+	};
+
+
+	dpp_2: dpp@19093000 {	/* VG_L2 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19093000 0x1000>, <0x0 0x19043000 0x1000>;
+		interrupts = <GIC_SPI 263 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 270 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16]/CSC[4]/FLIP[2]/BLOCK[1] */
+		attr = <0x50016>;
+		port = <2>;
+		scale_down = <1>;
+		scale_up = <1>;
+		fmt_cnt = <23>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010>;
+	};
+
+
+	dpp_3: dpp@19094000 {	/* VGS_L3 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19094000 0x1000>, <0x0 0x19044000 0x1000>;
+		interrupts = <GIC_SPI 264 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 271 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16]/SBWC[10]/SCALE[5]/CSC[4]/FLIP[2]/BLOCK[1] */
+		attr = <0x50436>;
+		port = <2>;
+		scale_down = <2>;
+		scale_up = <8>;
+		fmt_cnt = <29>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010 DECON_PIXEL_FORMAT_NV12M_SBWC_8B
+			DECON_PIXEL_FORMAT_NV12M_SBWC_10B DECON_PIXEL_FORMAT_NV21M_SBWC_8B
+			DECON_PIXEL_FORMAT_NV21M_SBWC_10B DECON_PIXEL_FORMAT_NV12N_SBWC_8B
+			DECON_PIXEL_FORMAT_NV12N_SBWC_10B>;
+	};
+
+
+	dpp_4: dpp@19095000 {	/* VGF_L4 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19095000 0x1000>, <0x0 0x19045000 0x1000>;
+		interrupts = <GIC_SPI 265 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 272 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16]/CSC[4]/FLIP[2]/BLOCK[1]/AFBC[0] */
+		attr = <0x50017>;
+		port = <1>;
+		scale_down = <1>;
+		scale_up = <1>;
+		fmt_cnt = <23>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010>;
+	};
+
+
+	dpp_5: dpp@19096000 {	/* VGRFS_L5 */
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19096000 0x1000>, <0x0 0x19046000 0x1000>;
+		interrupts = <GIC_SPI 266 IRQ_TYPE_LEVEL_HIGH>,
+			   <GIC_SPI 273 IRQ_TYPE_LEVEL_HIGH>;
+		/* DPP[18]/IDMA[16] */
+		/* SBWC[10]/SCALE[5]/CSC[4]/ROT[3]/FLIP[2]/BLOCK[1]/AFBC[0] */
+		attr = <0x5043F>;
+		port = <0>;
+		scale_down = <2>;
+		scale_up = <8>;
+		fmt_cnt = <29>;
+		fmt = <DECON_PIXEL_FORMAT_RGB_565 DECON_PIXEL_FORMAT_BGR_565
+			DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010 DECON_PIXEL_FORMAT_NV12M_SBWC_8B
+			DECON_PIXEL_FORMAT_NV12M_SBWC_10B DECON_PIXEL_FORMAT_NV21M_SBWC_8B
+			DECON_PIXEL_FORMAT_NV21M_SBWC_10B DECON_PIXEL_FORMAT_NV12N_SBWC_8B
+			DECON_PIXEL_FORMAT_NV12N_SBWC_10B>;
+	};
+
+
+	dpp_6: dpp@19097000{
+		compatible = "samsung,exynos9-dpp";
+		#pb-id-cells = <3>;
+		reg = <0x0 0x19097000 0x1000>, <0x0 0x19080000 0x1000>;
+		interrupts = <GIC_SPI 267 IRQ_TYPE_LEVEL_HIGH>;
+		/* WBMUX[19]/ODMA[17]/CSC[4] */
+		attr = <0xA0010>;
+		port = <2>;
+		scale_down = <1>;
+		scale_up = <1>;
+		fmt_cnt = <21>;
+		fmt = <DECON_PIXEL_FORMAT_ARGB_2101010 DECON_PIXEL_FORMAT_ABGR_2101010
+			DECON_PIXEL_FORMAT_RGBA_1010102 DECON_PIXEL_FORMAT_BGRA_1010102
+			DECON_PIXEL_FORMAT_NV16 DECON_PIXEL_FORMAT_NV61
+			DECON_PIXEL_FORMAT_NV12 DECON_PIXEL_FORMAT_NV21
+			DECON_PIXEL_FORMAT_NV12M DECON_PIXEL_FORMAT_NV21M
+			DECON_PIXEL_FORMAT_NV12N DECON_PIXEL_FORMAT_NV12N_10B
+			DECON_PIXEL_FORMAT_NV12M_P010 DECON_PIXEL_FORMAT_NV21M_P010
+			DECON_PIXEL_FORMAT_NV12M_S10B DECON_PIXEL_FORMAT_NV21M_S10B
+			DECON_PIXEL_FORMAT_NV16M_P210 DECON_PIXEL_FORMAT_NV61M_P210
+			DECON_PIXEL_FORMAT_NV16M_S10B DECON_PIXEL_FORMAT_NV61M_S10B
+			DECON_PIXEL_FORMAT_NV12_P010>;
+
+		/*
+		 * dpp_6 is used for writeback. It means dpp_6 becomes
+		 * output device of DECON. The output device has to manage
+		 * power domain, clock and sysmmu control
+		 */
+		clock-names = "aclk";
+		clocks = <&cmu_top CLK_DOUT_CMU_DPU>;
+	};
+
+
+	disp_ss: disp_ss@16010000 {
+		compatible = "samsung,exynos9-disp_ss";
+		reg = <0x0 0x19021000 0x10>;
+	};
+
+
+	mipi_phy_dsim0_m4m4: dphy_m4m4_dsim0@190e0000 {
+		compatible = "samsung,mipi-phy-m4m4-top";
+		samsung,pmu-syscon = <&pmu_system_controller>;
+		isolation = <0x0710>;
+		owner = <0>; /* 0: DSI_0 1: DSI_1 */
+		#phy-cells = <1>;
+	};
+
+
+	dsim_0: dsim@190c0000 {
+		compatible = "samsung,exynos9-dsim";
+		/* DSIM0, DCPHY_M4M4_TOP, DCPHY_M4M4_COMMON */
+		reg = <0x0 0x190C0000 0x300>, <0x0 0x190E0100 0x700>, <0x0 0x190E0000 0x100>;
+		interrupts = <GIC_SPI 274 IRQ_TYPE_LEVEL_HIGH>;
+
+		/* clock */
+		clock-names = "aclk";
+		clocks = <&cmu_top CLK_DOUT_CMU_DPU>;
+
+		 phys = <&mipi_phy_dsim0_m4m4 0>;
+		 phy-names = "dsim_dphy";
+	};
+
+
+	panel_0: panel_0 {
+		compatible = "samsung,exynos-panel";
+		ddi_id = <0x000001>;
+		lcd_info = <&s6e3hab>;
+	};
+
+
+	panel_drv_0: panel_drv@0 {
+		compatible = "samsung,panel-drv";
+	};
+
+
+	decon_f: decon_f@19050000 {
+		compatible = "samsung,exynos9-decon";
+		#pb-id-cells = <4>;
+		reg = <0x0 0x19050000 0x10000>;
+
+		/* interrupt num : FRAME_START, FRMAE_DONE, EXTRA, GPIO_PERIC1(EXT_INT_TE: GPD0[0]) */
+		interrupts = <GIC_SPI 254 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 253 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 252 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 417 IRQ_TYPE_LEVEL_HIGH>;
+
+		/* pinctrl */
+
+		pinctrl-names = "hw_te_on", "hw_te_off";
+		pinctrl-0 = <&decon_f_te_on>;
+		pinctrl-1 = <&decon_f_te_off>;
+
+		max_win = <6>;
+		default_win = <5>;
+		default_ch = <0>;
+		psr_mode = <2>;         /* 0: video mode, 1: DP command mode, 2: MIPI command mode */
+		trig_mode = <0>;        /* 0: hw trigger, 1: sw trigger */
+		dsi_mode = <0>;         /* 0: single dsi, 1: dual dsi */
+
+		/* 0: DSI, 1: eDP, 2:HDMI, 3: WB */
+		out_type = <0>;
+		/* 0: DSI0, 1: DSI1, 2: DSI2 */
+		out_idx = <0>;
+
+		/* pixel per clock */
+		ppc = <2>;
+		line_mem_cnt = <4>;
+		cycle_per_line = <8>;   /* 4ppc */
+
+		chip_ver = <9830>;
+
+		dpp_cnt = <7>;
+		dsim_cnt = <2>;
+		decon_cnt = <3>;
+		cursor_margin = <5>;
+
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
+		/* EINT for TE */
+		 gpios = <&gpc0 4 0>;	/* TE; the 4.19 cell held the EINT function */
+		/* sw te pending register */
+		te_eint {
+			/* NWEINT_GPC0_PEND */
+			reg = <0x0 0x10730a14 0x4>;
+		};
+	};
+
+
+	decon_s: decon_s@19060000 {
+		compatible = "samsung,exynos9-decon";
+		#pb-id-cells = <4>;
+		reg = <0x0 0x19060000 0x10000>;
+
+		/* interrupt num : FRAME_START, FRMAE_DONE, EXTRA */
+		interrupts = <GIC_SPI 257 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 256 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 255 IRQ_TYPE_LEVEL_HIGH>;
+
+		max_win = <6>;
+		default_win = <3>;
+		default_ch = <1>;
+		psr_mode = <0>;         /* 0: video mode, 1: DP command mode, 2: MIPI command mode */
+		trig_mode = <0>;        /* 0: hw trigger, 1: sw trigger */
+		dsi_mode = <0>;         /* 0: single dsi, 1: dual dsi */
+
+		/* 0: DSI, 1: eDP, 2:DP */
+		out_type = <2>;
+		/* 0: DSI0, 1: DSI1, 2: DSI2 */
+		out_idx = <0>;
+
+		/* pixel per clock */
+		ppc = <2>;
+		line_mem_cnt = <4>;
+		cycle_per_line = <8>;   /* 4ppc */
+
+		chip_ver = <9830>;
+
+		dpp_cnt = <7>;
+		dsim_cnt = <2>;
+		decon_cnt = <3>;
+		cursor_margin = <40>;
+
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+	};
+
+
+	decon_t: decon_t@19070000 {
+		compatible = "samsung,exynos9-decon";
+		#pb-id-cells = <4>;
+		reg = <0x0 0x19070000 0x10000>;
+
+		/* interrupt num : FRAME_START, FRMAE_DONE, EXTRA */
+		interrupts = <GIC_SPI 260 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 259 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 258 IRQ_TYPE_LEVEL_HIGH>;
+
+		max_win = <6>;
+		default_win = <4>;
+		default_ch = <2>;
+		psr_mode = <0>;         /* 0: video mode, 1: DP command mode, 2: MIPI command mode */
+		trig_mode = <0>;        /* 0: hw trigger, 1: sw trigger */
+		dsi_mode = <0>;         /* 0: single dsi, 1: dual dsi */
+
+		/* 0: DSI, 1: eDP, 2:DP */
+		out_type = <2>;
+		/* 0: DSI0, 1: DSI1, 2: DSI2 */
+		out_idx = <0>;
+
+		/* pixel per clock */
+		ppc = <2>;
+		line_mem_cnt = <4>;
+		cycle_per_line = <8>;   /* 4ppc */
+
+		chip_ver = <9830>;
+
+		dpp_cnt = <7>;
+		dsim_cnt = <2>;
+		decon_cnt = <3>;
+
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+	};
+
+
+	freq_1143: freq_1143 {
+		hs-clk = <1143>;
+		pmsk = <
+			0x02 0xB0 0x02 0xD89E
+			0x0D 0x04 0x00 0x00
+			0x00 0x00 0x00 0x00
+			0x00 0x00>;
+		escape-clk = <20>;
+		cmd_underrun_lp_ref = <1407>;
+	};
+
+	freq_1150: freq_1150 {
+		hs-clk = <1150>;
+		pmsk = <
+			0x02 0xB1 0x02 0x00
+			0x0D 0x04 0x00 0x00
+			0x00 0x00 0x00 0x00
+			0x00 0x00>;
+		escape-clk = <20>;
+		cmd_underrun_lp_ref = <1472>;
+	};
+
+
+	freq_1157: freq_1157 {
+		hs-clk = <1157>;
+		pmsk = <
+			0x02 0xB2 0x02 0x00
+			0x0D 0x04 0x00 0x00
+			0x00 0x00 0x00 0x00
+			0x00 0x00>;
+		escape-clk = <20>;
+		cmd_underrun_lp_ref = <1537>;
+	};
+
+
+	freq_1176: freq_1176 {
+		hs-clk = <1176>;
+		pmsk = <
+			0x02 0xB5 0x02 0x00
+			0x0D 0x04 0x00 0x00
+			0x00 0x00 0x00 0x00
+			0x00 0x00>;
+		escape-clk = <20>;
+		cmd_underrun_lp_ref = <1724>;
+	};
+
+
+	s6e3hab: s6e3hab_ddi {
+		id = <0x001081>;
+		mode = <2>;
+		resolution = <1440 3200>;
+		size = <69 154>;
+		timing,refresh = <60>;
+		timing,h-porch = <2 2 2>;
+		timing,v-porch = <15 8 1>;
+		timing,dsi-hs-clk = <1157>;
+		timing,pmsk = <
+			0x02 0xB2 0x02 0x00
+			0x0D 0x04 0x00 0x00
+			0x00 0x00 0x00 0x00
+			0x00 0x00>;        /* fout_mask rsel */
+		timing,dsi-escape-clk = <20>;
+		mic_en = <0>;			/* 0: Disable, 1: Enable */
+		mic_ratio = <2>;		/* 0: 1/2 mic, 1: 1/3 mic */
+		mic_ver = <2>;			/* 0: mic v1.1, 1: v1.2, 2: v2.0 */
+		type_of_ddi = <0>;		/* 0: Samsung Mobile, 1: MAGNA, 2: Normal(Etc) */
+		dsc_en = <1>;			/* 0: Disable, 1: Enable */
+		dsc_cnt = <2>;			/* used DSC count */
+		dsc_slice_num = <2>;		/* count of dsc slice */
+		dsc_slice_h = <40>;		/* height of dsc slice */
+		data_lane = <4>;		/* number of using data lane */
+		cmd_underrun_cnt = <5003 7530 9337>;	/* for underrun detect*/
+		mres_en = <1>;
+		mres_number = <3>;
+		mres_width = <1440 1080 720>;
+		mres_height = <3200 2400 1600>;
+		mres_dsc_width = <720 540 360>;
+		mres_dsc_height = <40 40 80>;
+		mres_dsc_en = <1 1 1>;
+		default_mode = <0>;
+		display_mode = <1440 3200 60 7790 1 720 40>,
+					 <1440 3200 48 7790 1 720 40>,
+					 <1080 2400 60 10317 1 540 40>,
+					 <1080 2400 48 10317 1 540 40>,
+					 <1080 2400 120 10317 1 540 40>,
+					 <1080 2400 96 10317 1 540 40>,
+					 <720 1600 60 11404 1 360 80>,
+					 <720 1600 48 11404 1 360 80>,
+					 <720 1600 120 11404 1 360 80>,
+					 <720 1600 96 11404 1 360 80>;
+		hdr_num = <3>;			/* max: 4 */
+		hdr_type = <2 3 4 0>;		/* 1: DOLBY_VISION, 2: HDR10, 3: HLG */
+		hdr_max_luma = <4000000>;	/* 400 */
+		hdr_max_avg_luma = <1200000>;	/* 120 */
+		hdr_min_luma = <5>;		/* 0.0005 */
+		dynamic_freq =  <&freq_1143 &freq_1150 &freq_1157 &freq_1176>;
+		color_mode = <0 7 9>;  /* color mode : NATIVE, SRGB, P3 */
+	};
+
+	hubble_panel_display_modes:
+				hubble_panel_display_modes {
+					native-mode = <&hubble_panel_display_mode_1440x3200_60ns>;
+					exposed-mode = <
+						&hubble_panel_display_mode_1440x3200_60ns
+						&hubble_panel_display_mode_1440x3200_48ns
+						&hubble_panel_display_mode_1080x2400_120hs
+						&hubble_panel_display_mode_1080x2400_96hs
+						&hubble_panel_display_mode_1080x2400_60hs
+						&hubble_panel_display_mode_1080x2400_60ns
+						&hubble_panel_display_mode_1080x2400_48ns
+						&hubble_panel_display_mode_720x1600_120hs
+						&hubble_panel_display_mode_720x1600_96hs
+						&hubble_panel_display_mode_720x1600_60hs
+						&hubble_panel_display_mode_720x1600_60ns
+						&hubble_panel_display_mode_720x1600_48ns
+					>;
+
+					/* wqhd */
+					hubble_panel_display_mode_1440x3200_60ns:
+					hubble_panel_display_mode_1440x3200_60ns {
+						id = PANEL_DISPLAY_MODE_1440x3200_60NS;
+						width = <1440>;
+						height = <3200>;
+						/* timing parameters */
+						refresh_rate = <60>;			/* logical refresh rate */
+						refresh_mode = <0>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <60>;		/* panel internal refresh rate */
+						panel_refresh_mode = <0>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <720>;	/* width of dsc slice */
+						dsc_slice_h = <40>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <7790>;
+					};
+
+					hubble_panel_display_mode_1440x3200_48ns:
+					hubble_panel_display_mode_1440x3200_48ns {
+						id = PANEL_DISPLAY_MODE_1440x3200_48NS;
+						width = <1440>;
+						height = <3200>;
+						/* timing parameters */
+						refresh_rate = <48>;			/* logical refresh rate */
+						refresh_mode = <0>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <48>;		/* panel internal refresh rate */
+						panel_refresh_mode = <0>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <720>;	/* width of dsc slice */
+						dsc_slice_h = <40>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <7790>;
+					};
+
+					/* fhd */
+					hubble_panel_display_mode_1080x2400_120hs:
+					hubble_panel_display_mode_1080x2400_120hs {
+						id = PANEL_DISPLAY_MODE_1080x2400_120HS;
+						width = <1080>;
+						height = <2400>;
+						/* timing parameters */
+						refresh_rate = <120>;			/* logical refresh rate */
+						refresh_mode = <1>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <120>;		/* panel internal refresh rate */
+						panel_refresh_mode = <1>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <540>;	/* width of dsc slice */
+						dsc_slice_h = <40>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <10317>;
+					};
+
+					hubble_panel_display_mode_1080x2400_96hs:
+					hubble_panel_display_mode_1080x2400_96hs {
+						id = PANEL_DISPLAY_MODE_1080x2400_96HS;
+						width = <1080>;
+						height = <2400>;
+						/* timing parameters */
+						refresh_rate = <96>;			/* logical refresh rate */
+						refresh_mode = <1>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <96>;		/* panel internal refresh rate */
+						panel_refresh_mode = <1>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <540>;	/* width of dsc slice */
+						dsc_slice_h = <40>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <10317>;
+					};
+
+					hubble_panel_display_mode_1080x2400_60hs:
+					hubble_panel_display_mode_1080x2400_60hs {
+						id = PANEL_DISPLAY_MODE_1080x2400_60HS;
+						width = <1080>;
+						height = <2400>;
+						/* timing parameters */
+						refresh_rate = <60>;			/* logical refresh rate */
+						refresh_mode = <1>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <60>;		/* panel internal refresh rate */
+						panel_refresh_mode = <1>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <540>;	/* width of dsc slice */
+						dsc_slice_h = <40>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <10317>;
+					};
+
+					hubble_panel_display_mode_1080x2400_60ns:
+					hubble_panel_display_mode_1080x2400_60ns {
+						id = PANEL_DISPLAY_MODE_1080x2400_60NS;
+						width = <1080>;
+						height = <2400>;
+						/* timing parameters */
+						refresh_rate = <60>;			/* logical refresh rate */
+						refresh_mode = <0>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <60>;		/* panel internal refresh rate */
+						panel_refresh_mode = <0>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <540>;	/* width of dsc slice */
+						dsc_slice_h = <40>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <10317>;
+					};
+
+					hubble_panel_display_mode_1080x2400_48ns:
+					hubble_panel_display_mode_1080x2400_48ns {
+						id = PANEL_DISPLAY_MODE_1080x2400_48NS;
+						width = <1080>;
+						height = <2400>;
+						/* timing parameters */
+						refresh_rate = <48>;			/* logical refresh rate */
+						refresh_mode = <0>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <48>;		/* panel internal refresh rate */
+						panel_refresh_mode = <0>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <540>;	/* width of dsc slice */
+						dsc_slice_h = <40>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <10317>;
+					};
+
+					/* hd */
+					hubble_panel_display_mode_720x1600_120hs:
+					hubble_panel_display_mode_720x1600_120hs {
+						id = PANEL_DISPLAY_MODE_720x1600_120HS;
+						width = <720>;
+						height = <1600>;
+						/* timing parameters */
+						refresh_rate = <120>;			/* logical refresh rate */
+						refresh_mode = <1>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <120>;		/* panel internal refresh rate */
+						panel_refresh_mode = <1>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <360>;	/* width of dsc slice */
+						dsc_slice_h = <80>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <11404>;
+					};
+
+					hubble_panel_display_mode_720x1600_96hs:
+					hubble_panel_display_mode_720x1600_96hs {
+						id = PANEL_DISPLAY_MODE_720x1600_96HS;
+						width = <720>;
+						height = <1600>;
+						/* timing parameters */
+						refresh_rate = <96>;			/* logical refresh rate */
+						refresh_mode = <1>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <96>;		/* panel internal refresh rate */
+						panel_refresh_mode = <1>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <360>;	/* width of dsc slice */
+						dsc_slice_h = <80>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <11404>;
+					};
+
+					hubble_panel_display_mode_720x1600_60hs:
+					hubble_panel_display_mode_720x1600_60hs {
+						id = PANEL_DISPLAY_MODE_720x1600_60HS;
+						width = <720>;
+						height = <1600>;
+						/* timing parameters */
+						refresh_rate = <60>;			/* logical refresh rate */
+						refresh_mode = <1>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <60>;		/* panel internal refresh rate */
+						panel_refresh_mode = <1>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <360>;	/* width of dsc slice */
+						dsc_slice_h = <80>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <11404>;
+					};
+
+					hubble_panel_display_mode_720x1600_60ns:
+					hubble_panel_display_mode_720x1600_60ns {
+						id = PANEL_DISPLAY_MODE_720x1600_60NS;
+						width = <720>;
+						height = <1600>;
+						/* timing parameters */
+						refresh_rate = <60>;			/* logical refresh rate */
+						refresh_mode = <0>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <60>;		/* panel internal refresh rate */
+						panel_refresh_mode = <0>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <360>;	/* width of dsc slice */
+						dsc_slice_h = <80>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <11404>;
+					};
+
+					hubble_panel_display_mode_720x1600_48ns:
+					hubble_panel_display_mode_720x1600_48ns {
+						id = PANEL_DISPLAY_MODE_720x1600_48NS;
+						width = <720>;
+						height = <1600>;
+						/* timing parameters */
+						refresh_rate = <48>;			/* logical refresh rate */
+						refresh_mode = <0>;				/* 0:NS, 1:HS */
+						panel_refresh_rate = <48>;		/* panel internal refresh rate */
+						panel_refresh_mode = <0>;		/* 0:NS, 1:HS */
+						panel_te_st = <0>;				/* te rising */
+						panel_te_ed = <0>;				/* te falling */
+						panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+						panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+						/* dsc parameters */
+						dsc_en = <1>;			/* 0:Disable, 1:Enable */
+						dsc_cnt = <2>;			/* used DSC count */
+						dsc_slice_num = <2>;	/* count of dsc slice */
+						dsc_slice_w = <360>;	/* width of dsc slice */
+						dsc_slice_h = <80>;	/* height of dsc slice */
+						/* dsi parameters */
+						cmd_lp_ref = <11404>;
+					};
+				};
+
+};
+
+
+/*
+ * The DSIM is the DPU's DMA master (the DECON maps DSI buffers on it), so it
+ * owns the SysMMUs and the S-Boot splash, mapped 1:1 so scanout survives the
+ * IOMMU taking over.
+ */
+&dsim_0 {
+	iommus = <&sysmmu_dpu0>, <&sysmmu_dpu1>, <&sysmmu_dpu2>;
+	memory-region = <&cont_splash_mem>;
+};
+
+&cont_splash_mem {
+	compatible = "exynos,fb_handover";
+	iommu-addresses = <&dsim_0 0x0 0xf1000000 0x1194000>;
+};
+
+&s6e3hab {
+	size = <64 144>;
+};
+
+&panel_drv_0 {
+	status = "okay";
+	ddi_info = <&s6e3hab>;
+
+	#address-cells = <2>;
+	#size-cells = <1>;
+	ranges;
+
+	gpios {
+		disp-reset {
+			name = "disp-reset";
+			gpios = <&gpa3 4 1>;	/* ACTIVE_LOW */
+			dir = <0>;  /* OUT */
+			irq-type = <0x0>;   /* NONE */
+		};
+
+		disp-det {
+			name = "disp-det";
+			gpios = <&gpm17 0 1>;  /* 0:OK, 1:NOK(active) */
+			dir = <1>;  /* IN */
+			irq-type = <0x2>;   /* FALLING EDGE */
+		};
+
+		err-fg {
+			name = "err-fg";
+			gpios = <&gpa3 5 0>; 		/* 0:NOK(active) 1:OK */
+			dir = <1>;  				/* IN */
+			irq-type = <0x00002001>;	/* RISING EDGE | ONE_SHOT */
+		};
+	};
+
+	regulators {
+		ddi-vci {
+			regulator = <&panel_vci>;
+			def-voltage = <3000000>;
+			lpm-voltage = <3000000>;
+		};
+
+		ddi-vdd3 {
+			regulator = <&panel_vdd3>;
+			def-voltage = <1800000>;
+			lpm-voltage = <1800000>;
+		};
+
+		ddr-vddr {
+			regulator = <&panel_vddr>;
+			def-voltage = <1800000>;
+			lpm-voltage = <1500000>;
+		};
+
+		short-detect {
+			regulator = <&panel_elvss>;
+			from-off = <2000>;
+			from-lpm = <0>;
+		};
+	};
+	panel-lookup {
+		panel-name =
+			/* OSC:96.5MHz */
+			"s6e3hab_hubble1_a3_s0_preliminary_osc_96_5m",
+			"s6e3hab_hubble1_a3_s0_default_osc_96_5m",
+			"s6e3hab_hubble1_a3_s0_default_osc_96_5m_rev03",
+			/* OSC:86.4MHz */
+			"s6e3hab_hubble1_a3_s0_preliminary",
+			"s6e3hab_hubble1_a3_s0_default",
+			"s6e3hab_hubble1_a3_s0_default_rev03";
+		panel-ddi-info = <&s6e3hab>;
+		panel-display-modes = <&hubble_panel_display_modes>;
+		panel-lut = <
+			0x000000 0x0000CF 0x0 0x0  /* S6E3HAB 1440x3200 X1 PANEL REV00, OSC:96.5 */
+			0x000001 0x0000CF 0x0 0x0  /* S6E3HAB 1440x3200 X1 PANEL REV01, OSC:96.5 */
+			0x000002 0x0000CF 0x1 0x0  /* S6E3HAB 1440x3200 X1 PANEL REV02, OSC:96.5 */
+			0x000000 0x0000C0 0x2 0x0  /* S6E3HAB 1440x3200 X1 PANEL REV03, OSC:96.5 */
+
+			0x000040 0x0000CF 0x3 0x0  /* S6E3HAB 1440x3200 X1 PANEL REV01, OSC:86.4 */
+			0x000041 0x0000CF 0x3 0x0  /* S6E3HAB 1440x3200 X1 PANEL REV01, OSC:86.4 */
+			0x000042 0x0000CF 0x4 0x0  /* S6E3HAB 1440x3200 X1 PANEL REV02, OSC:86.4 */
+			0x000040 0x0000C0 0x5 0x0  /* S6E3HAB 1440x3200 X1 PANEL REV03, OSC:86.4 */
+			0x000000 0x000000 0x2 0x0  /* default */
+		>;
+	};
+};
+
+/* WQHD only: the FHD+/HD (MRES) and 120 Hz switch hard-hangs the SoC (#28-#33). Debug before restoring. */
+&s6e3hab {
+	mres_number = <1>;
+	mres_width = <1440>;
+	mres_height = <3200>;
+	mres_dsc_width = <720>;
+	mres_dsc_height = <40>;
+	mres_dsc_en = <1>;
+	display_mode = <1440 3200 60 7790 1 720 40>, <1440 3200 48 7790 1 720 40>;
+};
+
+&hubble_panel_display_modes {
+	exposed-mode = <&hubble_panel_display_mode_1440x3200_60ns &hubble_panel_display_mode_1440x3200_48ns>;
+	/delete-node/ hubble_panel_display_mode_1080x2400_120hs;
+	/delete-node/ hubble_panel_display_mode_1080x2400_48ns;
+	/delete-node/ hubble_panel_display_mode_1080x2400_60hs;
+	/delete-node/ hubble_panel_display_mode_1080x2400_60ns;
+	/delete-node/ hubble_panel_display_mode_1080x2400_96hs;
+	/delete-node/ hubble_panel_display_mode_720x1600_120hs;
+	/delete-node/ hubble_panel_display_mode_720x1600_48ns;
+	/delete-node/ hubble_panel_display_mode_720x1600_60hs;
+	/delete-node/ hubble_panel_display_mode_720x1600_60ns;
+	/delete-node/ hubble_panel_display_mode_720x1600_96hs;
+};

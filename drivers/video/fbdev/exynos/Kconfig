@@ -1,0 +1,10 @@
+# Exynos 990 DECON fbdev + panel drivers from the 4.19 BSP (via the 5.15 port);
+# the One UI composer HAL talks to this fbdev ABI, not to DRM.
+menuconfig EXYNOS_DPU_LEGACY
+	bool "Exynos 990 legacy DPU (DECON fbdev) drivers"
+	depends on ARCH_EXYNOS && FB
+
+if EXYNOS_DPU_LEGACY
+source "drivers/video/fbdev/exynos/dpu30/Kconfig"
+source "drivers/video/fbdev/exynos/panel/Kconfig"
+endif
