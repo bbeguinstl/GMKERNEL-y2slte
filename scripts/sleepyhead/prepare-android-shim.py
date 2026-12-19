@@ -27,10 +27,13 @@ project_arguments = r'''/*
  */
 static int sleepyhead_r8s_bootargs(void)
 {
-	char arguments[2048] = "console=tty0 loglevel=7 panic=5 "
-		"clk_ignore_unused pd_ignore_unused printk.devkmsg=on "
-		"loop.max_part=7 firmware_class.path=/vendor/firmware "
-		"s3c2410_wdt.tmr_atboot=1 s3c2410_wdt.tmr_margin=60";
+	char arguments[2048] = "console=tty0 loglevel=7 ignore_loglevel "
+		"fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused panic=5 "
+		"printk.devkmsg=on loop.max_part=7 "
+		"firmware_class.path=/vendor/firmware "
+		"pstore.kmsg_bytes=16384 log_buf_len=2M "
+		"s3c2410_wdt.tmr_atboot=1 s3c2410_wdt.tmr_margin=60 "
+		"sysctl.kernel.panic_on_rcu_stall=1";
 	const char *next = exynos_prev_bl_get_bootargs();
 	static const char stock_ufs[] = "androidboot.boot_devices=13100000.ufs";
 	static const char mainline_ufs[] =
