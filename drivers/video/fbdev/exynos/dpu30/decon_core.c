@@ -3690,10 +3690,14 @@ static int decon_set_vrr(struct decon_device *decon,
 	else
 		vrr_config->mode = (win_data->fps > 60) ?
 			WIN_VRR_HS_MODE : WIN_VRR_NORMAL_MODE;
-	/* Keep the 60NS workaround on boards without native HS mode tables. */
-	if (!of_machine_is_compatible("samsung,x1slte") &&
-	    !of_machine_is_compatible("samsung,r8s") &&
-	    (vrr_config->fps > 60 || vrr_config->mode == WIN_VRR_HS_MODE)) {
+	if (of_machine_is_compatible("samsung,r8s")) {
+		/* EA8079 advertises only 60/96/120 Hz HS, including at 60 Hz. */
+		if (vrr_config->fps != 96 && vrr_config->fps != 120)
+			vrr_config->fps = 60;
+		vrr_config->mode = WIN_VRR_HS_MODE;
+	} else if (!of_machine_is_compatible("samsung,x1slte") &&
+		   (vrr_config->fps > 60 || vrr_config->mode == WIN_VRR_HS_MODE)) {
+		/* Other boards still need the 60NS bring-up workaround. */
 		vrr_config->fps = 60;
 		vrr_config->mode = WIN_VRR_NORMAL_MODE;
 	}

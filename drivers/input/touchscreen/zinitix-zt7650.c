@@ -92,6 +92,7 @@ struct zt7650 {
 	struct input_dev *input;
 	struct touchscreen_properties prop;
 	struct regulator *vdd;
+	bool running;
 	struct zt_event ev[ZT_MAX_FINGERS];
 };
 
@@ -326,6 +327,9 @@ static int zt7650_start(struct zt7650 *zt)
 {
 	int error;
 
+	if (zt->running)
+		return 0;
+
 	error = zt7650_power_on(zt);
 	if (error)
 		return error;
@@ -337,14 +341,28 @@ static int zt7650_start(struct zt7650 *zt)
 		return error;
 	}
 
+	zt->running = true;
 	enable_irq(zt->client->irq);
 	return 0;
 }
 
 static void zt7650_stop(struct zt7650 *zt)
 {
+	unsigned int slot;
+
+	/* A failed resume leaves the IRQ disabled and the supply balanced. */
+	if (!zt->running)
+		return;
+
 	disable_irq(zt->client->irq);
+	for (slot = 0; slot < ZT_MAX_FINGERS; slot++) {
+		input_mt_slot(zt->input, slot);
+		input_mt_report_slot_inactive(zt->input);
+	}
+	input_mt_sync_frame(zt->input);
+	input_sync(zt->input);
 	regulator_disable(zt->vdd);
+	zt->running = false;
 }
 
 static int zt7650_open(struct input_dev *input)
