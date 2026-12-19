@@ -1738,6 +1738,7 @@ static unsigned int decon_map_ion_handle(struct decon_device *decon,
 	if (dma->sg_table->nents != 1 ||
 	    sg_dma_len(dma->sg_table->sgl) < dma->dma_buf->size) {
 		decon_err("scanout buffer is not a contiguous DMA mapping\n");
+		dma_buf_unmap_attachment(dma->attachment, dma->sg_table, DMA_TO_DEVICE);
 		goto err_buf_map_attachment;
 	}
 	dma->dma_addr = sg_dma_address(dma->sg_table->sgl);
@@ -1749,6 +1750,10 @@ static unsigned int decon_map_ion_handle(struct decon_device *decon,
 
 err_iovmm_map:
 err_buf_map_attachment:
+	/* decon_free_dma_buf() skips buffers without dma_addr: drop them here */
+	dma_buf_detach(dma->dma_buf, dma->attachment);
+	dma->attachment = NULL;
+	dma->sg_table = NULL;
 err_buf_map_attach:
 	dpu_show_dma_attach_info("decon_map_ion_handle", decon, 0);
 	/* save first fail */

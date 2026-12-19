@@ -430,12 +430,22 @@ static struct exynos_iommu_domain *to_exynos_domain(struct iommu_domain *dom)
 
 static void sysmmu_unblock(struct sysmmu_drvdata *data)
 {
+	if (MMU_MAJ_VER(data->version) >= 7)
+		return;
 	writel(CTRL_ENABLE, data->sfrbase + REG_MMU_CTRL);
 }
 
 static bool sysmmu_block(struct sysmmu_drvdata *data)
 {
 	int i = 120;
+
+	/*
+	 * v7 (Exynos 990) does not ack the block request in time, so every TLB
+	 * invalidation was silently skipped (stale entries, DPU faults on mapped
+	 * buffers). The vendor driver invalidates without blocking.
+	 */
+	if (MMU_MAJ_VER(data->version) >= 7)
+		return true;
 
 	writel(CTRL_BLOCK, data->sfrbase + REG_MMU_CTRL);
 	while ((i > 0) && !(readl(data->sfrbase + REG_MMU_STATUS) & 1))
@@ -719,7 +729,14 @@ static void sysmmu_tlb_invalidate_entry(struct sysmmu_drvdata *data,
 			num_inv = min_t(unsigned int, size / SPAGE_SIZE, 64);
 
 		if (sysmmu_block(data)) {
-			__sysmmu_tlb_invalidate_entry(data, iova, num_inv);
+			if (MMU_MAJ_VER(data->version) >= 7) {
+				/* v7: invalidate the whole range, as the vendor driver does */
+				writel(iova, SYSMMU_REG(data, flush_start));
+				writel(iova + size - 1, SYSMMU_REG(data, flush_end));
+				writel(0x1, SYSMMU_REG(data, flush_range));
+			} else {
+				__sysmmu_tlb_invalidate_entry(data, iova, num_inv);
+			}
 			sysmmu_unblock(data);
 		}
 		clk_disable(data->clk_master);
@@ -935,7 +952,8 @@ static struct iommu_domain *exynos_iommu_domain_alloc_paging(struct device *dev)
 	domain->domain.pgsize_bitmap = SECT_SIZE | LPAGE_SIZE | SPAGE_SIZE;
 
 	domain->domain.geometry.aperture_start = 0;
-	domain->domain.geometry.aperture_end   = ~0UL;
+	/* sysmmu_iova_t is 32-bit: wider IOVAs (36-bit DMA masks) alias in the page table */
+	domain->domain.geometry.aperture_end   = DMA_BIT_MASK(32);
 	domain->domain.geometry.force_aperture = true;
 
 	return &domain->domain;
@@ -1298,6 +1316,14 @@ static void exynos_iommu_tlb_invalidate_entry(struct exynos_iommu_domain *domain
 	spin_unlock_irqrestore(&domain->lock, flags);
 }
 
+/* v7: drop any cached entries for the new range (vendor driver behaviour) */
+static int exynos_iommu_iotlb_sync_map(struct iommu_domain *iommu_domain,
+				       unsigned long iova, size_t size)
+{
+	exynos_iommu_tlb_invalidate_entry(to_exynos_domain(iommu_domain), iova, size);
+	return 0;
+}
+
 static size_t exynos_iommu_unmap(struct iommu_domain *iommu_domain,
 				 unsigned long l_iova, size_t size, size_t count,
 				 struct iommu_iotlb_gather *gather)
@@ -1490,6 +1516,7 @@ static const struct iommu_ops exynos_iommu_ops = {
 		.attach_dev	= exynos_iommu_attach_device,
 		.map_pages	= exynos_iommu_map,
 		.unmap_pages	= exynos_iommu_unmap,
+		.iotlb_sync_map	= exynos_iommu_iotlb_sync_map,
 		.iova_to_phys	= exynos_iommu_iova_to_phys,
 		.free		= exynos_iommu_domain_free,
 	}

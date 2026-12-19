@@ -2013,6 +2013,8 @@ static int dsim_probe(struct platform_device *pdev)
 	}
 
 	dma_set_mask(dev, DMA_BIT_MASK(36));
+	/* scanout needs one IOVA per buffer: without this iommu-dma splits at 64 KiB (the default) */
+	dma_set_max_seg_size(dev, UINT_MAX);
 
 	ret = dsim_parse_dt(dsim, dev);
 	if (ret)
