@@ -77,5 +77,4 @@ obj-$(CONFIG_MISC_RP1)		+= rp1/
 obj-$(CONFIG_S5123_CP)		+= s5123-cp.o
 obj-$(CONFIG_TZDEV) += tzdev/
 obj-$(CONFIG_X1S_CAMERA_STUB)	+= x1s_camera_stub.o
-obj-$(CONFIG_X1S_NO_SUSPEND)	+= x1s_nosuspend.o
 obj-$(CONFIG_X1S_SCI_RESET)	+= x1s_sci.o
