@@ -315,6 +315,16 @@
 		off-on-delay-us = <300000>;
 	};
 
+	/* Present the board's existing MAX77705 supplies to Samsung's health HAL. */
+	samsung_mobile_device {
+		compatible = "simple-bus";
+
+		battery {
+			compatible = "samsung,battery-compat";
+			power-supplies = <&max77705_fg>, <&max77705_charger>, <&max77705_usbc>;
+		};
+	};
+
 	gpio-keys {
 		compatible = "gpio-keys";
 
@@ -485,7 +495,7 @@
 	 * current from the source's PD contract, Rp current or BC1.2 type.
 	 * Sink limits as stock (pd_charging_charge_power, max input 9 V).
 	 */
-	usbc@25 {
+	max77705_usbc: usbc@25 {
 		compatible = "maxim,max77705-usbc";
 		reg = <0x25>;
 		interrupt-parent = <&max77705>;
@@ -502,7 +512,7 @@
 		};
 	};
 
-	fuel-gauge@36 {
+	max77705_fg: fuel-gauge@36 {
 		compatible = "maxim,max77705-battery";
 		reg = <0x36>;
 		power-supplies = <&max77705_charger>;
