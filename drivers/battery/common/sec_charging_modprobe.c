@@ -70,6 +70,9 @@ EXPORT_SYMBOL(sec_chg_check_dev_modprobe);
 #else
 void sec_chg_init_gdev(void) { }
 int sec_chg_set_dev_init(unsigned int dev) { return 0; }
+EXPORT_SYMBOL(sec_chg_set_dev_init);
 void sec_chg_check_modprobe(void) { }
+EXPORT_SYMBOL(sec_chg_check_modprobe);
 void sec_chg_check_dev_modprobe(unsigned int dev) { }
+EXPORT_SYMBOL(sec_chg_check_dev_modprobe);
 #endif
