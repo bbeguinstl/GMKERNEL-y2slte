@@ -90,8 +90,8 @@
 
 &cont_splash_mem {
 	compatible = "exynos,fb_handover";
-	/* 1080 x 2400 x 4 bytes, rounded up to a page. */
-	iommu-addresses = <&dsim_0 0x0 0xf1000000 0x9e4000>;
+	/* Match the reserved PA range exactly so the IOMMU maps the splash. */
+	iommu-addresses = <&dsim_0 0x0 0xf1000000 0x0 R8S_SPLASH_SIZE>;
 };
 
 &panel_drv_0 {
