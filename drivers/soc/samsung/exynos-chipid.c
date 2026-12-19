@@ -150,6 +150,49 @@ static void exynos_chipid_unregister_soc(void *data)
 	soc_device_unregister(data);
 }
 
+/*
+ * The Exynos 990 vendor compositor reads the Samsung 4.19 revision ABI
+ * instead of the standard /sys/devices/soc0/revision attribute.
+ */
+static u32 exynos990_legacy_revision;
+
+static ssize_t revision_show(struct device *dev, struct device_attribute *attr,
+			     char *buf)
+{
+	return sysfs_emit(buf, "%08X\n", exynos990_legacy_revision);
+}
+static DEVICE_ATTR_RO(revision);
+
+static struct attribute *exynos990_chipid_attrs[] = {
+	&dev_attr_revision.attr,
+	NULL,
+};
+ATTRIBUTE_GROUPS(exynos990_chipid);
+
+static const struct bus_type exynos990_chipid_subsys = {
+	.name = "chip-id",
+	.dev_name = "chip-id",
+};
+
+static void exynos990_chipid_unregister_legacy(void *data)
+{
+	bus_unregister(&exynos990_chipid_subsys);
+}
+
+static int exynos990_chipid_register_legacy(struct device *dev, u32 revision)
+{
+	int ret;
+
+	exynos990_legacy_revision = revision;
+	ret = subsys_system_register(&exynos990_chipid_subsys,
+				     exynos990_chipid_groups);
+	if (ret)
+		return ret;
+
+	return devm_add_action_or_reset(dev, exynos990_chipid_unregister_legacy,
+					NULL);
+}
+
 static int exynos_chipid_probe(struct platform_device *pdev)
 {
 	const struct exynos_chipid_variant *drv_data;
@@ -212,6 +255,13 @@ static int exynos_chipid_probe(struct platform_device *pdev)
 	ret = exynos_asv_init(dev, regmap);
 	if (ret)
 		return ret;
+
+	if (of_device_is_compatible(dev->of_node, "samsung,exynos990-chipid")) {
+		ret = exynos990_chipid_register_legacy(dev, soc_info.revision);
+		if (ret)
+			return dev_err_probe(dev, ret,
+					     "failed to register legacy chip revision\n");
+	}
 
 	dev_dbg(dev, "Exynos: CPU[%s] PRO_ID[0x%x] REV[0x%x] Detected\n",
 		soc_dev_attr->soc_id, soc_info.product_id, soc_info.revision);

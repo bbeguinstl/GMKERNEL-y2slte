@@ -13,6 +13,7 @@
 // the Samsung pinctrl/gpiolib driver. It also includes the implementation of
 // external gpio and wakeup interrupt support.
 
+#include <linux/bitmap.h>
 #include <linux/clk.h>
 #include <linux/device.h>
 #include <linux/interrupt.h>
@@ -24,6 +25,7 @@
 #include <linux/slab.h>
 #include <linux/spinlock.h>
 #include <linux/string_choices.h>
+#include <linux/suspend.h>
 #include <linux/regmap.h>
 #include <linux/err.h>
 #include <linux/soc/samsung/exynos-pmu.h>
@@ -33,6 +35,12 @@
 #include "pinctrl-exynos.h"
 
 #define MAX_WAKEUP_REG 3
+
+#define EXYNOS990_EINT_WAKEUP_MASK	0x060c
+#define EXYNOS990_EINT_WAKEUP_MASK2	0x061c
+
+/* ALIVE has a contiguous 8-bit group per bank, even for the 2-pin GPA4. */
+static DECLARE_BITMAP(exynos990_alive_wake_irqs, 64);
 
 struct exynos_irq_chip {
 	struct irq_chip chip;
@@ -654,6 +662,61 @@ static const struct exynos_irq_chip exynosautov920_wkup_irq_chip __initconst = {
 	.set_eint_wakeup_mask = exynos_pinctrl_set_eint_wakeup_mask,
 };
 
+static int exynos990_alive_irq_set_wake(struct irq_data *irqd, unsigned int on)
+{
+	struct samsung_pin_bank *bank = irq_data_get_irq_chip_data(irqd);
+	unsigned int bit = 2 * bank->eint_offset + irqd->hwirq;
+
+	if (bit >= 64)
+		return -EINVAL;
+
+	assign_bit(bit, exynos990_alive_wake_irqs, on);
+	return 0;
+}
+
+static void
+exynos990_alive_set_wakeup_mask(struct samsung_pinctrl_drv_data *drvdata,
+				struct exynos_irq_chip *irq_chip)
+{
+	struct regmap *pmu = exynos_get_pmu_regmap();
+	u32 wake_irqs[2];
+	int ret;
+
+	if (IS_ERR(pmu)) {
+		dev_warn(drvdata->dev, "Cannot obtain PMU for deep-suspend wake: %ld\n",
+			 PTR_ERR(pmu));
+		return;
+	}
+
+	bitmap_to_arr32(wake_irqs, exynos990_alive_wake_irqs, 64);
+	ret = regmap_write(pmu, EXYNOS990_EINT_WAKEUP_MASK, ~wake_irqs[0]);
+	if (!ret)
+		ret = regmap_write(pmu, EXYNOS990_EINT_WAKEUP_MASK2, ~wake_irqs[1]);
+
+	if (ret)
+		dev_warn(drvdata->dev, "Cannot program ALIVE wake masks: %d\n", ret);
+	else
+		dev_dbg(drvdata->dev, "ALIVE deep wake masks: %08x %08x\n",
+			~wake_irqs[0], ~wake_irqs[1]);
+}
+
+static const struct exynos_irq_chip exynos990_alive_wkup_irq_chip __initconst = {
+	.chip = {
+		.name = "exynos990_alive_wkup_irq_chip",
+		.irq_unmask = exynos_irq_unmask,
+		.irq_mask = exynos_irq_mask,
+		.irq_ack = exynos_irq_ack,
+		.irq_set_type = exynos_irq_set_type,
+		.irq_set_wake = exynos990_alive_irq_set_wake,
+		.irq_request_resources = exynos_irq_request_resources,
+		.irq_release_resources = exynos_irq_release_resources,
+	},
+	.eint_con = EXYNOS7_WKUP_ECON_OFFSET,
+	.eint_mask = EXYNOS7_WKUP_EMASK_OFFSET,
+	.eint_pend = EXYNOS7_WKUP_EPEND_OFFSET,
+	.set_eint_wakeup_mask = exynos990_alive_set_wakeup_mask,
+};
+
 static const struct exynos_irq_chip gs101_wkup_irq_chip __initconst = {
 	.chip = {
 		.name = "gs101_wkup_irq_chip",
@@ -783,6 +846,11 @@ __init int exynos_eint_wkup_init(struct samsung_pinctrl_drv_data *d)
 		match = of_match_node(exynos_wkup_irq_ids, np);
 		if (match) {
 			irq_chip = match->data;
+			/* CMGP has a separate interrupt routing scheme. */
+			if (of_machine_is_compatible("samsung,r8s") &&
+			    of_device_is_compatible(np, "samsung,exynos990-wakeup-eint") &&
+			    !strcmp(d->pin_banks[0].name, "gpa0"))
+				irq_chip = &exynos990_alive_wkup_irq_chip;
 			wkup_np = np;
 			break;
 		}
@@ -876,6 +944,17 @@ static void exynos_set_wakeup(struct samsung_pin_bank *bank)
 		irq_chip = bank->irq_chip;
 		irq_chip->set_eint_wakeup_mask(bank->drvdata, irq_chip);
 	}
+}
+
+void exynos990_alive_pinctrl_suspend(struct samsung_pin_bank *bank)
+{
+	/* The ALIVE masks are global to the controller; write them once. */
+	if (bank != bank->drvdata->pin_banks ||
+	    pm_suspend_target_state != PM_SUSPEND_MEM ||
+	    !of_machine_is_compatible("samsung,r8s"))
+		return;
+
+	exynos_set_wakeup(bank);
 }
 
 void exynos_pinctrl_suspend(struct samsung_pin_bank *bank)

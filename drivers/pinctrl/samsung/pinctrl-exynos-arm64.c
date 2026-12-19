@@ -1046,6 +1046,7 @@ static const struct samsung_pin_ctrl exynos990_pin_ctrl[] __initconst = {
 		.pin_banks	= exynos990_pin_banks0,
 		.nr_banks	= ARRAY_SIZE(exynos990_pin_banks0),
 		.eint_wkup_init = exynos_eint_wkup_init,
+		.suspend	= exynos990_alive_pinctrl_suspend,
 	}, {
 		/* pin-controller instance 1 CMGP data */
 		.pin_banks	= exynos990_pin_banks1,
