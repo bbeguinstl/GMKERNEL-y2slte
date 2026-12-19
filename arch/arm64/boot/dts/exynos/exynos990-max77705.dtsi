@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * MAX77705 (PMIC top, charger, fuel gauge, USB-C/PD) on vendor hsi2c7 and
+ * the power supplies One UI reads, common to the Exynos 990 phones that
+ * use it (stock exynos9830-universal9830_if-pmic-max77705.dtsi). IRQ gpa1-6.
+ *
+ * The board provides:
+ * - a "battery" simple-battery node (capacity, float voltage),
+ * - the NTC sensors and the battery-thermal zone max77705-usbc reads,
+ * - overrides when its stock data differ (shunt, PD sink limits, Qi limit).
+ */
+
+#include <dt-bindings/usb/pd.h>
+
+&pinctrl_alive {
+	pmic_int: pmic-int-pins {
+		samsung,pins = "gpa1-6";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+};
+
+&usi_i2c_peric0_3 {
+	status = "okay";
+};
+
+&hsi2c_7 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/* sink limits as stock (pd_charging_charge_power 15 W, max input 9 V) */
+	max77705_usbc: usbc@25 {
+		compatible = "maxim,max77705-usbc";
+		reg = <0x25>;
+		interrupt-parent = <&max77705>;
+		interrupts = <3>;
+
+		connector {
+			compatible = "usb-c-connector";
+			power-role = "dual";
+			data-role = "dual";
+			try-power-role = "sink";
+			op-sink-microwatt = <15000000>;
+			sink-pdos = <PDO_FIXED(5000, 3000, PDO_FIXED_USB_COMM)
+				     PDO_FIXED(9000, 1670, 0)>;
+		};
+	};
+
+	/* fuelgauge,fg_resistor = 2: 5 mOhm */
+	max77705_fg: fuel-gauge@36 {
+		compatible = "maxim,max77705-battery";
+		reg = <0x36>;
+		power-supplies = <&max77705_charger>;
+		shunt-resistor-micro-ohms = <5000>;
+		interrupt-parent = <&max77705>;
+		interrupts = <2>;
+	};
+
+	max77705: pmic@66 {
+		compatible = "maxim,max77705";
+		reg = <0x66>;
+		interrupts-extended = <&gpa1 6 IRQ_TYPE_LEVEL_LOW>;
+		interrupt-controller;
+		#interrupt-cells = <1>;
+		pinctrl-0 = <&pmic_int>;
+		pinctrl-names = "default";
+	};
+
+	max77705_charger: charger@69 {
+		compatible = "maxim,max77705-charger";
+		reg = <0x69>;
+		monitored-battery = <&battery>;
+		/* Qi BPP (stock limit is ~1.1 A) */
+		maxim,wcin-current-limit-microamp = <1000000>;
+		interrupt-parent = <&max77705>;
+		interrupts = <0>;
+	};
+};
+
+/* the NTCs: stock tables apply to raw 12-bit counts (no vdd-supply on purpose) */
+&adc {
+	status = "okay";
+};
+
+/ {
+	/*
+	 * One UI's sepolicy labels only this path (stock sec-battery) as
+	 * sysfs_battery: the health HAL reads the supplies registered here.
+	 */
+	samsung_mobile_device {
+		compatible = "simple-bus";
+
+		battery {
+			compatible = "samsung,battery-compat";
+			power-supplies = <&max77705_fg>, <&max77705_charger>, <&max77705_usbc>;
+		};
+	};
+};

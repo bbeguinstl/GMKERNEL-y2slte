@@ -636,6 +636,15 @@ config CHARGER_MAX77693
 	help
 	  Say Y to enable support for the Maxim MAX77693 battery charger.
 
+config SAMSUNG_BATTERY_COMPAT
+	tristate "Power supplies at Samsung sec-battery's sysfs path"
+	depends on OF && CHARGER_MAX77705 && BATTERY_MAX17042
+	help
+	  Registers "battery", "usb", "ac", "wireless" and "otg" under the
+	  samsung_mobile_device:battery platform device, forwarding to the
+	  MAX77705 charger/USB-C and fuel gauge drivers, so the stock One UI
+	  sepolicy (sysfs_battery) and health HAL can read them.
+
 config CHARGER_MAX77705
 	tristate "Maxim MAX77705 battery charger driver"
 	depends on MFD_MAX77705
