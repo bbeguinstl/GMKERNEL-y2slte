@@ -202,7 +202,7 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
 	{
 		phys_addr_t ram = memblock_phys_mem_size();
 
-		pr_info("x1slte: FDT cells %d/%d, RAM %pa bytes\n",
+		pr_info("exynos990: FDT cells %d/%d, RAM %pa bytes\n",
 				dt_root_addr_cells, dt_root_size_cells, &ram);
 	}
 #endif
