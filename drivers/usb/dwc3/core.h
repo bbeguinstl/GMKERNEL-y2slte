@@ -1228,6 +1228,8 @@ struct dwc3 {
 	struct dwc3_ep		*eps[DWC3_ENDPOINTS_NUM];
 
 	struct usb_gadget	*gadget;
+	/* held while a host has us enumerated (CONFIG_USB_DWC3_CONNECTED_WAKELOCK) */
+	struct wakeup_source	*connected_ws;
 	struct usb_gadget_driver *gadget_driver;
 
 	const struct dwc3_glue_ops	*glue_ops;

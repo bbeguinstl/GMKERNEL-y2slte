@@ -14,6 +14,7 @@
 #include <linux/spinlock.h>
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
+#include <linux/pm_wakeup.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
 #include <linux/list.h>
@@ -2729,6 +2730,9 @@ static int dwc3_gadget_soft_disconnect(struct dwc3 *dwc)
 	unsigned long flags;
 	int ret;
 
+	if (dwc->connected_ws)
+		__pm_relax(dwc->connected_ws);
+
 	spin_lock_irqsave(&dwc->lock, flags);
 	if (!dwc->pullups_connected) {
 		spin_unlock_irqrestore(&dwc->lock, flags);
@@ -4134,6 +4138,8 @@ static void dwc3_gadget_disconnect_interrupt(struct dwc3 *dwc)
 {
 	int			reg;
 
+	if (dwc->connected_ws)
+		__pm_relax(dwc->connected_ws);
 	dwc->suspended = false;
 
 	dwc3_gadget_set_link_state(dwc, DWC3_LINK_STATE_RX_DET);
@@ -4255,6 +4261,9 @@ static void dwc3_gadget_conndone_interrupt(struct dwc3 *dwc)
 
 	if (!dwc->softconnect)
 		return;
+
+	if (dwc->connected_ws)
+		__pm_stay_awake(dwc->connected_ws);
 
 	reg = dwc3_readl(dwc, DWC3_DSTS);
 	speed = reg & DWC3_DSTS_CONNECTSPD;
@@ -4836,6 +4845,10 @@ int dwc3_gadget_init(struct dwc3 *dwc)
 	int irq;
 	struct device *dev;
 
+	/* as Android vendor kernels: stay awake while a host (e.g. adb) is connected */
+	if (IS_ENABLED(CONFIG_USB_DWC3_CONNECTED_WAKELOCK))
+		dwc->connected_ws = wakeup_source_register(dwc->dev, "dwc3_connected");
+
 	irq = dwc3_gadget_get_irq(dwc);
 	if (irq < 0) {
 		ret = irq;
@@ -4962,6 +4975,8 @@ EXPORT_SYMBOL_GPL(dwc3_gadget_init);
 
 void dwc3_gadget_exit(struct dwc3 *dwc)
 {
+	wakeup_source_unregister(dwc->connected_ws);
+	dwc->connected_ws = NULL;
 	if (!dwc->gadget)
 		return;
 

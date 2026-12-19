@@ -51,6 +51,16 @@ config USB_DWC3_DUAL_ROLE
 
 endchoice
 
+config USB_DWC3_CONNECTED_WAKELOCK
+	bool "Hold a wakeup source while a USB host has the gadget enumerated"
+	depends on USB_DWC3_GADGET || USB_DWC3_DUAL_ROLE
+	depends on PM_SLEEP
+	help
+	  Keeps the system out of suspend between connection done and
+	  disconnect, as Android vendor kernels do, so adb and MTP stay up
+	  while the phone is plugged into a computer. A charger does not
+	  enumerate the gadget and does not hold it.
+
 comment "Platform Glue Driver Support"
 
 config USB_DWC3_OMAP
