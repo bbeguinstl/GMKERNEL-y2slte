@@ -559,28 +559,3 @@
 		>;
 	};
 };
-
-/* WQHD only: the FHD+/HD (MRES) and 120 Hz switch hard-hangs the SoC (#28-#33). Debug before restoring. */
-&s6e3hab {
-	mres_number = <1>;
-	mres_width = <1440>;
-	mres_height = <3200>;
-	mres_dsc_width = <720>;
-	mres_dsc_height = <40>;
-	mres_dsc_en = <1>;
-	display_mode = <1440 3200 60 7790 1 720 40>, <1440 3200 48 7790 1 720 40>;
-};
-
-&hubble_panel_display_modes {
-	exposed-mode = <&hubble_panel_display_mode_1440x3200_60ns &hubble_panel_display_mode_1440x3200_48ns>;
-	/delete-node/ hubble_panel_display_mode_1080x2400_120hs;
-	/delete-node/ hubble_panel_display_mode_1080x2400_48ns;
-	/delete-node/ hubble_panel_display_mode_1080x2400_60hs;
-	/delete-node/ hubble_panel_display_mode_1080x2400_60ns;
-	/delete-node/ hubble_panel_display_mode_1080x2400_96hs;
-	/delete-node/ hubble_panel_display_mode_720x1600_120hs;
-	/delete-node/ hubble_panel_display_mode_720x1600_48ns;
-	/delete-node/ hubble_panel_display_mode_720x1600_60hs;
-	/delete-node/ hubble_panel_display_mode_720x1600_60ns;
-	/delete-node/ hubble_panel_display_mode_720x1600_96hs;
-};

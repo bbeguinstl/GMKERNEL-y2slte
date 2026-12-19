@@ -27,6 +27,7 @@
 #include <linux/memblock.h>
 #include <linux/notifier.h>
 #include <linux/bug.h>
+#include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/debugfs.h>
 #include <linux/pinctrl/consumer.h>
@@ -3689,8 +3690,9 @@ static int decon_set_vrr(struct decon_device *decon,
 	else
 		vrr_config->mode = (win_data->fps > 60) ?
 			WIN_VRR_HS_MODE : WIN_VRR_NORMAL_MODE;
-	/* shortcut: 120HS request hard-hangs the SoC on 7.2 (#28/#29), pin 60NS until the HS path is debugged */
-	if (vrr_config->fps > 60 || vrr_config->mode == WIN_VRR_HS_MODE) {
+	/* shortcut: x1slte only, other panels keep 60NS until their HS/120 Hz path is checked on 7.2 */
+	if (!of_machine_is_compatible("samsung,x1slte") &&
+	    (vrr_config->fps > 60 || vrr_config->mode == WIN_VRR_HS_MODE)) {
 		vrr_config->fps = 60;
 		vrr_config->mode = WIN_VRR_NORMAL_MODE;
 	}
