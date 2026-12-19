@@ -112,3 +112,22 @@
 &usbdrd_phy {
 	status = "okay";
 };
+
+/* the panel's DDI flash (factory gamma/AOR per refresh rate), as stock */
+&usi_cmgp01 {
+	status = "okay";
+};
+
+&spi_20 {
+	/* stock drives CS by hand (cs-gpio, chip-select-mode 0); the flash ignores the auto CS */
+	pinctrl-0 = <&spi20_bus &spi20_cs>;
+	cs-gpios = <&gpm7 0 GPIO_ACTIVE_LOW>;
+	status = "okay";
+
+	poc_spi@0 {
+		compatible = "poc_spi";
+		reg = <0>;
+		spi-max-frequency = <12500000>;
+		bits-per-word = <8>;
+	};
+};

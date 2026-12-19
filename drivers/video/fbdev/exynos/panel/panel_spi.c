@@ -579,8 +579,13 @@ static int panel_spi_flash_read(struct panel_spi_dev *spi_dev, struct spi_data_p
 	}
 
 	while (remain_size > 0) {
-		if (remain_size > MAX_PANEL_SPI_RX_DATA)
-			read_size = MAX_PANEL_SPI_RX_DATA;
+		/*
+		 * shortcut: s3c64xx polls only transfers up to 32 bytes; its IRQ
+		 * mode for longer ones drops RX bytes here (dim flash checksum
+		 * mismatch). Read 32 at a time; drop once spi20 has DMA.
+		 */
+		if (remain_size > 32)
+			read_size = 32;
 		else
 			read_size = remain_size;
 
@@ -804,6 +809,20 @@ static int panel_spi_probe_dt(struct spi_device *spi)
 
 static int panel_spi_probe(struct spi_device *spi)
 {
+	{
+		/*
+		 * shortcut: CMU_CMGP has no clock driver and the bootloader leaves
+		 * USI_CMGP1 on the CMGP bus undivided, too fast for the flash.
+		 * Divide by 16 (SCK 0.4-6 MHz whatever the bus); move to a CMU_CMGP
+		 * driver and spi-max-frequency once there is one.
+		 */
+		void __iomem *div = ioremap(0x15c01820, 4);	/* DIV_CLK_USI_CMGP1 */
+
+		if (div) {
+			writel((readl(div) & ~0xf) | 0xf, div);
+			iounmap(div);
+		}
+	}
 	int ret;
 
 	if (unlikely(!spi)) {
@@ -826,9 +845,8 @@ static int panel_spi_probe(struct spi_device *spi)
 	return 0;
 }
 
-static int panel_spi_remove(struct spi_device *spi)
+static void panel_spi_remove(struct spi_device *spi)
 {
-	return 0;
 }
 
 static int panel_spi_fops_open(struct inode *inode, struct file *file)
@@ -1157,7 +1175,7 @@ static struct spi_drv_pdrv_ops panel_spi_drv_pdrv_ops = {
 	.pdrv_read_param = panel_spi_pdrv_read_param,
 };
 
-static int __match_panel_spi(struct device *dev, void *data)
+static int __match_panel_spi(struct device *dev, const void *data)
 {
 	struct spi_device *spi;
 

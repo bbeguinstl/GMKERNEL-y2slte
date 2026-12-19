@@ -704,10 +704,6 @@ static int poc_get_poc_ctrl(struct panel_device *panel)
 static int poc_data_backup(struct panel_device *panel, u8 *buf, int size, char *filename)
 {
 	struct file *fp;
-	mm_segment_t old_fs;
-
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
 
 	panel_info("size %d\n", size);
 
@@ -717,16 +713,14 @@ static int poc_data_backup(struct panel_device *panel, u8 *buf, int size, char *
 		goto open_err;
 	}
 
-	vfs_write(fp, (u8 __user *)buf, size, &fp->f_pos);
+	kernel_write(fp, buf, size, &fp->f_pos);
 	panel_info("write %d bytes done!!\n", size);
 
 	filp_close(fp, current->files);
-	set_fs(old_fs);
 
 	return 0;
 
  open_err:
-	set_fs(old_fs);
 	return -1;
 }
 

@@ -209,7 +209,7 @@ struct panel_poc_info {
 	u32 rpos;
 	u32 rsize;
 
-#ifdef CONFIG_DISPLAY_USE_INFO
+	/* used outside CONFIG_DISPLAY_USE_INFO too (read/write paths) */
 	int total_failcount;
 	int total_trycount;
 	int erase_trycount;
@@ -218,7 +218,6 @@ struct panel_poc_info {
 	int write_failcount;
 	int read_trycount;
 	int read_failcount;
-#endif
 #ifdef CONFIG_SUPPORT_POC_SPI
 	enum poc_conn_src conn_src;
 	u32 spi_wdata_len;

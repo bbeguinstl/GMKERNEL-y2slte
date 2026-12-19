@@ -1130,6 +1130,45 @@
 			};
 		};
 
+		sysreg_cmgp: syscon@15c20000 {
+			compatible = "samsung,exynos990-cmgp-sysreg", "syscon";
+			reg = <0x15c20000 0x3000>;
+		};
+
+		/*
+		 * USI_CMGP01 ("spi20" downstream: the panel's DDI flash on the
+		 * S6E3HAB phones), mode word usi_01_cmgp = sysreg_cmgp +0x2010.
+		 * shortcut: CMU_CMGP has no clock driver; its gates are on from boot
+		 * and the oscillator stands in for pclk/ipclk (the real rate is
+		 * the bootloader's mux/div choice), add CMU_CMGP when another
+		 * CMGP user needs an exact rate.
+		 */
+		usi_cmgp01: usi@15d200c0 {
+			compatible = "samsung,exynos850-usi";
+			reg = <0x15d200c0 0x20>;
+			ranges;
+			#address-cells = <1>;
+			#size-cells = <1>;
+			clocks = <&oscclk>, <&oscclk>;
+			clock-names = "pclk", "ipclk";
+			samsung,sysreg = <&sysreg_cmgp 0x2010>;
+			samsung,mode = <USI_MODE_SPI>;
+			status = "disabled";
+
+			spi_20: spi@15d20000 {
+				compatible = "samsung,exynos850-spi";
+				reg = <0x15d20000 0x30>;
+				interrupts = <GIC_SPI 120 IRQ_TYPE_LEVEL_HIGH>;
+				clocks = <&oscclk>, <&oscclk>;
+				clock-names = "spi", "spi_busclk0";
+				pinctrl-names = "default";
+				pinctrl-0 = <&spi20_bus &spi20_cs_func>;
+				#address-cells = <1>;
+				#size-cells = <0>;
+				status = "disabled";
+			};
+		};
+
 		adc: adc@15c40000 {
 			compatible = "samsung,exynos990-adc";
 			reg = <0x15c40000 0x100>;
