@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Samsung EA8079 panel of the Galaxy S20 FE (r8s): 1080x2400 AMOLED, MIPI DSI command mode, 4 lanes, DSC with two
- * 540x40 slices, 120 Hz.
+ * 540x40 slices, 60 Hz.
  *
  * The bootloader lights the panel and the DSI link, and nothing on mainline can power-cycle it yet (no DSIM/D-PHY
  * init, no display PMIC sequencing), so this driver takes it over lit: off is DISPLAY_OFF + SLEEP_IN, on is
  * SLEEP_OUT, the init registers again, then DISPLAY_ON. Reset and supplies are never touched.
  *
  * Sequences and bytes are from the Samsung vendor kernel, panel/ea8079/ea8079_r8s_panel.h (init, display-on,
- * display-off, exit and set-brightness command tables, the 120 Hz rows of its maps). A non-zero offset there is a
+ * display-off, exit and set-brightness command tables, the 60 Hz rows of its maps). A non-zero offset there is a
  * B0h write before the register (this DDI: one offset byte), and a frame between the two would take the offset, so
  * sequences with offsets keep frames off the link (exynos990_decon_hold_frames()). Brightness is the DBV of the
  * vendor's 256 normal steps; the HBM steps are left out.
@@ -116,6 +116,20 @@ static void r8s_set_brightness(struct mipi_dsi_multi_context *ctx, int level)
 	key1_off(ctx);
 }
 
+/* The stock EA8079 60 Hz mode uses the same porch and frequency tables as 120 Hz. */
+static void r8s_set_refresh(struct mipi_dsi_multi_context *ctx)
+{
+	mipi_dsi_dcs_write_seq_multi(ctx, 0x60, 0x00);
+	gpara(ctx, 0x0b);
+	mipi_dsi_dcs_write_seq_multi(ctx, 0xd8, 0xa9, 0x70);
+	gpara(ctx, 0xd4);
+	mipi_dsi_dcs_write_seq_multi(ctx, 0xba, 0x12, 0xe0, 0x09, 0x2e, 0x09, 0x03, 0x08, 0x96,
+				     0x08, 0x2c, 0x07, 0x52, 0x06, 0x42, 0x05, 0x2a,
+				     0x03, 0xda, 0x02, 0x82, 0x01, 0x2c, 0x00, 0x14);
+	mipi_dsi_dcs_write_seq_multi(ctx, 0xbb, 0x7a, 0x01, 0x25, 0x00, 0x14, 0x20, 0x30);
+	mipi_dsi_dcs_write_seq_multi(ctx, 0xf7, 0x03);
+}
+
 static int r8s_prepare(struct drm_panel *panel)
 {
 	struct r8s_panel *rp = to_r8s(panel);
@@ -124,11 +138,19 @@ static int r8s_prepare(struct drm_panel *panel)
 	unsigned int got_in;
 
 	guard(mutex)(&rp->lock);
-	if (!rp->asleep)
-		return 0;
+	exynos990_decon_hold_frames(rp->dsi->host, true);
+	if (!rp->asleep) {
+		/* S-Boot may leave a live panel scanning at a different rate. */
+		key1_on(&ctx);
+		key2_on(&ctx);
+		r8s_set_refresh(&ctx);
+		key2_off(&ctx);
+		key1_off(&ctx);
+		exynos990_decon_hold_frames(rp->dsi->host, false);
+		return ctx.accum_err;
+	}
 
 	memcpy(&pps, r8s_pps, sizeof(pps));
-	exynos990_decon_hold_frames(rp->dsi->host, true);
 
 	/* init-seq without the reset and supply steps */
 	mipi_dsi_dcs_exit_sleep_mode_multi(&ctx);
@@ -154,16 +176,7 @@ static int r8s_prepare(struct drm_panel *panel)
 	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf7, 0x03);			/* panel update */
 	gpara(&ctx, 0x09);
 	mipi_dsi_dcs_write_seq_multi(&ctx, 0xee, 0x00);			/* AOD off */
-	/* set-fps at 120 Hz */
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0x60, 0x10);
-	gpara(&ctx, 0x0b);
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0xd8, 0xa9, 0x70);
-	gpara(&ctx, 0xd4);
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0xba, 0x12, 0xe0, 0x09, 0x2e, 0x09, 0x03, 0x08, 0x96,
-				     0x08, 0x2c, 0x07, 0x52, 0x06, 0x42, 0x05, 0x2a,
-				     0x03, 0xda, 0x02, 0x82, 0x01, 0x2c, 0x00, 0x14);
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0xbb, 0x7a, 0x01, 0x25, 0x00, 0x14, 0x20, 0x30);
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf7, 0x03);
+	r8s_set_refresh(&ctx);
 	/* set-bl: normal ELVSS, ACL at 16 frames from 50 %, dimming over 32 frames, on (OPR 3-8 %), the DBV */
 	mipi_dsi_dcs_write_seq_multi(&ctx, 0x53, 0x20);
 	mipi_dsi_dcs_write_seq_multi(&ctx, 0xb7, 0x01, 0x5c, 0xcb, 0x0d, 0xc0, 0x16);
@@ -244,7 +257,7 @@ static int r8s_unprepare(struct drm_panel *panel)
 
 static const struct drm_display_mode r8s_mode = {
 	/* command mode: these only pace vblank; porches from the vendor DT */
-	.clock = 1086 * 2419 * 120 / 1000,
+	.clock = 1086 * 2419 * 60 / 1000,
 	.hdisplay = 1080,
 	.hsync_start = 1080 + 2,
 	.hsync_end = 1080 + 2 + 2,

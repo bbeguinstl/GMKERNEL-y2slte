@@ -359,7 +359,7 @@ static const u32 decon_formats[] = {
 
 /* Fixed modes for scanout configured by S-Boot. */
 static const struct drm_display_mode r8s_mode = {
-	DRM_MODE_INIT(120, 1080, 2400, 67, 150),
+	DRM_MODE_INIT(60, 1080, 2400, 67, 150),
 };
 
 static const struct drm_display_mode x1slte_mode = {
