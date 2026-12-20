@@ -175,4 +175,32 @@ config SND_SOC_SAMSUNG_R8S_AUDIO
 	  Say Y if you want to add support for the earpiece and loudspeaker
 	  amps of the Samsung Galaxy S20 FE (r8s).
 
+config SND_SOC_SAMSUNG_CS35L41
+	tristate "Samsung's CS35L40/CS35L41 amp driver (vendor, with wm_adsp)"
+	depends on I2C
+	# exports wm_adsp_* as mainline's WM_ADSP does
+	depends on SND_SOC_WM_ADSP=n
+	select MFD_CS35L41_I2C
+	select SND_SOC_COMPRESS
+	help
+	  The amp driver One UI's audio HAL was written against (its mixer
+	  controls), from the Exynos 990 vendor kernel.
+
+config SND_SOC_SAMSUNG_PICASSO_PRINCE
+	tristate "Exynos 990 Galaxy S20 series sound card (vendor ABOX)"
+	select SND_SOC_SAMSUNG_ABOX
+	select SND_SOC_SAMSUNG_MAILBOX
+	select SND_SOC_SAMSUNG_VTS
+	select SND_SOC_SAMSUNG_VTS_S_LIF
+	select SND_SOC_SAMSUNG_CS35L41
+	help
+	  The vendor sound card (ABOX with its firmware, VTS microphones and
+	  the CS35L40 amps) that One UI's audio HAL expects.
+
+config SND_SOC_SAMSUNG_AUDIO
+	tristate "Samsung audio sysfs/debug helpers (vendor)"
+
+source "sound/soc/samsung/abox/Kconfig"
+source "sound/soc/samsung/vts/Kconfig"
+
 endif #SND_SOC_SAMSUNG

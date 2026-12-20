@@ -23,6 +23,7 @@ struct dma_buf_attachment;
 #define ION_FLAG_CACHED 1
 #define ION_FLAG_NOZEROED 8
 #define ION_FLAG_PROTECTED 16
+#define ION_FLAG_SYNC_FORCE 32
 
 #if defined(CONFIG_ION_EXYNOS) || defined(CONFIG_DMABUF_HEAPS_EXYNOS_ION_COMPAT)
 /* provided by the dma-heap ION compat when the BSP ION is not built */

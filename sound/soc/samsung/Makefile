@@ -48,3 +48,16 @@ obj-$(CONFIG_SND_SOC_SAMSUNG_MIDAS_WM1811) += snd-soc-midas-wm1811.o
 obj-$(CONFIG_SND_SOC_SAMSUNG_EXYNOS990_ABOX) += snd-soc-exynos990-abox.o
 obj-$(CONFIG_SND_SOC_SAMSUNG_R8S_AUDIO) += snd-soc-r8s-audio.o
 obj-$(CONFIG_SND_SOC_SAMSUNG_EXYNOS990_VTS_SLIF) += snd-soc-exynos990-vts-slif.o
+
+# vendor Exynos 990 audio (ABOX with firmware), for One UI's audio HAL
+obj-$(CONFIG_SND_SOC_SAMSUNG_ABOX) += abox/
+obj-$(CONFIG_SND_SOC_SAMSUNG_MAILBOX) += vts/
+obj-$(CONFIG_SND_SOC_SAMSUNG_CS35L41) += cirrus/
+obj-$(CONFIG_SND_SOC_SAMSUNG_PICASSO_PRINCE) += picasso_prince.o bigdata_cirrus_sysfs_cb.o dummy_cpu_dai.o
+snd-soc-sec-audio-y := sec_audio_sysfs.o sec_audio_debug.o
+obj-$(CONFIG_SND_SOC_SAMSUNG_AUDIO) += snd-soc-sec-audio.o
+CFLAGS_picasso_prince.o += -DCONFIG_SOC_EXYNOS9830=1
+CFLAGS_dummy_cpu_dai.o += -DCONFIG_SOC_EXYNOS9830=1
+CFLAGS_sec_audio_sysfs.o += -DCONFIG_SOC_EXYNOS9830=1
+CFLAGS_sec_audio_debug.o += -DCONFIG_SOC_EXYNOS9830=1
+CFLAGS_bigdata_cirrus_sysfs_cb.o += -DCONFIG_SOC_EXYNOS9830=1

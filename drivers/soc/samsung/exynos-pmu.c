@@ -175,6 +175,31 @@ struct regmap *exynos_get_pmu_regmap(void)
 }
 EXPORT_SYMBOL_GPL(exynos_get_pmu_regmap);
 
+/* the vendor kernel's PMU accessors (ABOX, VTS), on the PMU regmap */
+int exynos_pmu_read(unsigned int offset, unsigned int *val)
+{
+	struct regmap *map = exynos_get_pmu_regmap();
+
+	return IS_ERR(map) ? PTR_ERR(map) : regmap_read(map, offset, val);
+}
+EXPORT_SYMBOL_GPL(exynos_pmu_read);
+
+int exynos_pmu_write(unsigned int offset, unsigned int val)
+{
+	struct regmap *map = exynos_get_pmu_regmap();
+
+	return IS_ERR(map) ? PTR_ERR(map) : regmap_write(map, offset, val);
+}
+EXPORT_SYMBOL_GPL(exynos_pmu_write);
+
+int exynos_pmu_update(unsigned int offset, unsigned int mask, unsigned int val)
+{
+	struct regmap *map = exynos_get_pmu_regmap();
+
+	return IS_ERR(map) ? PTR_ERR(map) : regmap_update_bits(map, offset, mask, val);
+}
+EXPORT_SYMBOL_GPL(exynos_pmu_update);
+
 /**
  * exynos_get_pmu_regmap_by_phandle() - Obtain pmureg regmap via phandle
  * @np: Device node holding PMU phandle property
