@@ -199,3 +199,6 @@ obj-y				+= resctrl/
 obj-$(CONFIG_DIBS)		+= dibs/
 obj-$(CONFIG_S390)		+= s390/
 obj-y				+= extremerom/
+
+# KernelSU, linked in by build.sh -k
+obj-$(CONFIG_KSU) += kernelsu/

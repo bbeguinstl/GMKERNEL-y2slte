@@ -9,6 +9,7 @@ Options:
   -m, --model MODEL          Device codename (default: x1slte)
   -o, --output FILE          Recovery ZIP path
   -j, --jobs N               Parallel build jobs (default: nproc)
+  -k, --ksu                  Include KernelSU (sKernelSU, cloned into KernelSU/)
   --no-zip                   Build boot.img/dtbo.img without creating the ZIP
   -h, --help                 Show this help
 EOF
@@ -23,6 +24,8 @@ ROOT=$(cd -- "$(dirname -- "$0")" && pwd)
 MODEL=x1slte
 ZIP=
 JOBS=$(nproc)
+KSU=0
+KSU_REPO=https://github.com/doubledashdot/sKernelSU.git
 
 while (($#)); do
     case "$1" in
@@ -40,6 +43,10 @@ while (($#)); do
             (($# >= 2)) || die "$1 requires a value"
             JOBS=$2
             shift 2
+            ;;
+        -k|--ksu)
+            KSU=1
+            shift
             ;;
         --no-zip)
             ZIP=-
@@ -116,6 +123,16 @@ printf 'Building %s (%s)\n' "$MODEL" "$DTB"
 "${make_args[@]}" exynos9830_defconfig
 "$ROOT/scripts/kconfig/merge_config.sh" -m -O "$KERNEL_OUT" \
     "$KERNEL_OUT/.config" "$MODEL_CONFIG"
+if ((KSU)); then
+    [[ -d $ROOT/KernelSU/kernel ]] ||
+        git clone --depth 1 -b master "$KSU_REPO" "$ROOT/KernelSU" ||
+        die "failed to clone $KSU_REPO"
+    ln -sfn ../KernelSU/kernel "$ROOT/drivers/kernelsu"
+    "$ROOT/scripts/config" --file "$KERNEL_OUT/.config" --enable KSU
+else
+    # KSU defaults to y once the link exists: keep it out unless asked
+    "$ROOT/scripts/config" --file "$KERNEL_OUT/.config" --disable KSU
+fi
 # Android userspace is supplied by the stock ramdisk below.
 "$ROOT/scripts/config" --file "$KERNEL_OUT/.config" --set-str INITRAMFS_SOURCE ""
 "${make_args[@]}" olddefconfig

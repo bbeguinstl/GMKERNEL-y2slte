@@ -255,4 +255,8 @@ source "drivers/resctrl/Kconfig"
 
 source "drivers/extremerom/Kconfig"
 
+# KernelSU, linked in by build.sh -k
+ksu-kconfig := $(shell,test -f $(srctree)/drivers/kernelsu/Kconfig && echo drivers/kernelsu/Kconfig || echo drivers/Kconfig.noksu)
+source "$(ksu-kconfig)"
+
 endmenu

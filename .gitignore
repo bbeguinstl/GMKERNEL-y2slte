@@ -199,3 +199,7 @@ sphinx_*/
 
 # Local x1slte bring-up notes
 /X1SLTE_PORT_NOTES.md
+
+# KernelSU checkout and link (build.sh -k)
+/KernelSU/
+/drivers/kernelsu
