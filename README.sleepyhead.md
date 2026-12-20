@@ -83,3 +83,14 @@ descomprimidos, a ordem de carga, as dependências, a revisão e os hashes.
 A montagem segue o layout plano usado por Android e pelo empacotador 5.15
 do Miguel. Wi-Fi, modem e sensor hub precisam de firmware e adaptação de
 HAL. A build conserva a lista separada do ramdisk de primeiro estágio.
+
+## Diagnóstico do ABOX no x1slte
+
+A build de diagnóstico b105 concluiu o boot da ArtisanROM com o ABOX pai
+ativo. Ela pulou a criação dos dispositivos VDMA e dos filhos do Device
+Tree, manteve a placa Picasso-Prince desativada e pulou o ciclo inicial de
+runtime PM do ABOX.
+
+A b106 testa se o VDMA é suficiente para reproduzir a falha. Ela restaura
+somente a chamada a `abox_vdma_init()` nas condições da b105. O teste
+acompanha o ADB, `sys.boot_completed` e a continuidade do boot no x1slte.
