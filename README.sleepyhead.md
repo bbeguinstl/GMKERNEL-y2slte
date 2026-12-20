@@ -91,6 +91,13 @@ ativo. Ela pulou a criação dos dispositivos VDMA e dos filhos do Device
 Tree, manteve a placa Picasso-Prince desativada e pulou o ciclo inicial de
 runtime PM do ABOX.
 
-A b106 testa se o VDMA é suficiente para reproduzir a falha. Ela restaura
-somente a chamada a `abox_vdma_init()` nas condições da b105. O teste
-acompanha o ADB, `sys.boot_completed` e a continuidade do boot no x1slte.
+A b106 restaurou `abox_vdma_init()` nas condições da b105 e reproduziu
+o bootloop. O pstore registrou um hard lockup na CPU 3 e um panic por
+volta dos 26 segundos, sem backtrace da CPU travada.
+
+A b107 manteve os handlers de IPC de playback e captura e pulou o
+registro dos 32 dispositivos de plataforma VDMA. O Android chegou a
+`sys.boot_completed=1` e manteve o mesmo processo `system_server` após
+70 segundos de uptime. O teste limita a investigação à criação dos
+dispositivos VDMA e ao probe que ela dispara. A reprodução de áudio
+ficou fora do teste.
