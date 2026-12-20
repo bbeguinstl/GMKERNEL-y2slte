@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
+/*
+ * SM-G780F media resources from the Samsung Exynos 9830 device tree.
+ * Keep the blocks disabled until drivers for the MFC v14 firmware and
+ * the r8s image pipeline can use these resources.
+ */
+
+&soc {
+	pd_media_csis: power-domain@15861d80 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15861d80 0x20>;
+		#power-domain-cells = <0>;
+		samsung,tzpc-base = <0x17010204>;
+		label = "CSIS";
+		status = "disabled";
+	};
+
+	pd_media_dns: power-domain@15861e00 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15861e00 0x20>;
+		#power-domain-cells = <0>;
+		samsung,tzpc-base = <0x17510204>;
+		label = "DNS";
+		status = "disabled";
+	};
+
+	pd_media_ipp: power-domain@15862500 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15862500 0x20>;
+		#power-domain-cells = <0>;
+		samsung,tzpc-base = <0x17310204>;
+		label = "IPP";
+		status = "disabled";
+	};
+
+	pd_media_itp: power-domain@15862580 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15862580 0x20>;
+		#power-domain-cells = <0>;
+		samsung,tzpc-base = <0x17410204>;
+		label = "ITP";
+		status = "disabled";
+	};
+
+	pd_mfc0: power-domain@15862600 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15862600 0x20>;
+		#power-domain-cells = <0>;
+		samsung,tzpc-base = <0x18610204>;
+		label = "MFC0";
+		status = "disabled";
+	};
+
+	pd_media_mcsc: power-domain@15862880 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15862880 0x20>;
+		#power-domain-cells = <0>;
+		samsung,tzpc-base = <0x18210204>;
+		label = "MCSC";
+		status = "disabled";
+	};
+
+	pd_media_tnr: power-domain@15862c00 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15862c00 0x20>;
+		#power-domain-cells = <0>;
+		samsung,tzpc-base = <0x17710204>;
+		label = "TNR";
+		status = "disabled";
+	};
+
+	pd_media_vra: power-domain@15862c80 {
+		compatible = "samsung,exynos990-pd";
+		reg = <0x15862c80 0x20>;
+		#power-domain-cells = <0>;
+		samsung,tzpc-base = <0x18010204>;
+		label = "VRA";
+		status = "disabled";
+	};
+
+	sysmmu_csis0: iommu@17110000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x17110000 0x9000>;
+		interrupts = <GIC_SPI 203 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_csis>;
+		status = "disabled";
+	};
+
+	sysmmu_csis1: iommu@17140000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x17140000 0x9000>;
+		interrupts = <GIC_SPI 206 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_csis>;
+		status = "disabled";
+	};
+
+	sysmmu_ipp: iommu@17390000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x17390000 0x9000>;
+		interrupts = <GIC_SPI 334 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_ipp>;
+		status = "disabled";
+	};
+
+	sysmmu_dns: iommu@17580000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x17580000 0x9000>;
+		interrupts = <GIC_SPI 247 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_dns>;
+		status = "disabled";
+	};
+
+	sysmmu_tnr0: iommu@177a0000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x177a0000 0x9000>;
+		interrupts = <GIC_SPI 342 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_tnr>;
+		status = "disabled";
+	};
+
+	sysmmu_tnr1: iommu@177d0000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x177d0000 0x9000>;
+		interrupts = <GIC_SPI 442 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_tnr>;
+		status = "disabled";
+	};
+
+	sysmmu_clahe: iommu@18080000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x18080000 0x9000>;
+		interrupts = <GIC_SPI 452 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_vra>;
+		status = "disabled";
+	};
+
+	sysmmu_gdc: iommu@18280000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x18280000 0x9000>;
+		interrupts = <GIC_SPI 343 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_mcsc>;
+		status = "disabled";
+	};
+
+	sysmmu_mcsc: iommu@182b0000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x182b0000 0x9000>;
+		interrupts = <GIC_SPI 346 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		power-domains = <&pd_media_mcsc>;
+		status = "disabled";
+	};
+
+	isp: isp@17330000 {
+		compatible = "samsung,exynos990-isp";
+		reg = <0x17330000 0x30000>,
+		      <0x17090000 0x10000>, <0x170a0000 0x10000>,
+		      <0x170b0000 0x10000>, <0x170c0000 0x10000>,
+		      <0x17760000 0x10000>, <0x17430000 0x10000>,
+		      <0x17740000 0x10000>, <0x17530000 0x10000>,
+		      <0x18240000 0x10000>, <0x18060000 0x10000>;
+		reg-names = "ipp", "pdp0", "pdp1", "pdp2", "csis-dma",
+			    "orbmch", "itp", "tnr", "dns", "mcsc", "clahe";
+		iommus = <&sysmmu_csis1>, <&sysmmu_ipp>,
+			 <&sysmmu_tnr0>, <&sysmmu_tnr1>, <&sysmmu_dns>,
+			 <&sysmmu_gdc>, <&sysmmu_mcsc>, <&sysmmu_clahe>;
+		power-domains = <&pd_media_csis>, <&pd_media_ipp>,
+				<&pd_media_itp>, <&pd_media_dns>, <&pd_media_tnr>,
+				<&pd_media_mcsc>, <&pd_media_vra>;
+		power-domain-names = "csis", "ipp", "itp", "dns", "tnr",
+				     "mcsc", "vra";
+		status = "disabled";
+	};
+
+	cmu_mfc0: clock-controller@18600000 {
+		compatible = "samsung,exynos990-cmu-mfc0";
+		reg = <0x18600000 0x8000>;
+		#clock-cells = <1>;
+		clocks = <&oscclk>, <&cmu_top CLK_DOUT_CMU_MFC0_MFC0>;
+		clock-names = "oscclk", "bus";
+		power-domains = <&pd_mfc0>;
+		status = "disabled";
+	};
+
+	sysmmu_mfc0: iommu@18670000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x18670000 0x9000>;
+		interrupts = <GIC_SPI 350 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		clocks = <&cmu_mfc0 CLK_GOUT_MFC0_SYSMMU0>;
+		clock-names = "sysmmu";
+		power-domains = <&pd_mfc0>;
+		status = "disabled";
+	};
+
+	sysmmu_mfc1: iommu@186a0000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x186a0000 0x9000>;
+		interrupts = <GIC_SPI 353 IRQ_TYPE_LEVEL_HIGH>;
+		#iommu-cells = <0>;
+		clocks = <&cmu_mfc0 CLK_GOUT_MFC0_SYSMMU1>;
+		clock-names = "sysmmu";
+		power-domains = <&pd_mfc0>;
+		status = "disabled";
+	};
+
+	mfc: video-codec@186d0000 {
+		compatible = "samsung,exynos990-mfc";
+		reg = <0x186d0000 0x10000>;
+		interrupts = <GIC_SPI 349 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&cmu_mfc0 CLK_GOUT_MFC0_ACLK>;
+		clock-names = "aclk_mfc";
+		iommus = <&sysmmu_mfc0>, <&sysmmu_mfc1>;
+		power-domains = <&pd_mfc0>;
+		status = "disabled";
+	};
+};
+
+&pd_media_dns {
+	power-domains = <&pd_media_itp>;
+};

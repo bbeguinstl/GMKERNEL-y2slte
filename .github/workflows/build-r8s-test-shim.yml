@@ -11,11 +11,16 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
+  kernel:
+    uses: ./.github/workflows/qualify-exynos990-mainline.yml
+    with:
+      r8s_boot_test: true
+
   shim:
-    name: Compile the r8s U-Boot shim
+    name: Compile the r8s shim and package Boot and DTBO
+    needs: kernel
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -74,24 +79,9 @@ jobs:
           tail -c +4097 r8s-ubshim.bin | cmp - u-boot.bin
           sha256sum r8s-ubshim.bin u-boot.bin u-boot.source-tree > SHA256SUMS
 
-      - name: Select the latest successful kernel qualification
-        id: kernel
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/qualify-exynos990-mainline.yml/runs"
-          qualification="$(gh api --method GET "$endpoint" \
-            -f branch=exynos990-mainline-7 -f status=success -F per_page=1 |
-            jq -er '.workflow_runs[0] | select(.conclusion == "success") | [.id, .head_sha] | @tsv')"
-          read -r run_id sha <<< "$qualification"
-          [[ "$run_id" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]]
-          printf 'run_id=%s\nsha=%s\n' "$run_id" "$sha" >> "$GITHUB_OUTPUT"
-
       - name: Download the qualified Linux 7 kernel and DTB
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.kernel.outputs.run_id }}
           name: exynos990-kernel7-compile-only
           path: kernel7
 
@@ -109,17 +99,19 @@ jobs:
 
       - name: Assemble the r8s Android boot and DTBO pair
         shell: bash
-        env:
-          SOURCE_SHA: ${{ steps.kernel.outputs.sha }}
         run: |
           (cd kernel7 && sha256sum -c SHA256SUMS)
-          test "$(cat kernel7/source-commit)" = "$SOURCE_SHA"
+          test "$(cat kernel7/source-commit)" = "$GITHUB_SHA"
           artifact="$GITHUB_WORKSPACE/android-boot-test"
           work="$RUNNER_TEMP/android-fit"
           mkdir -p "$artifact/r8s" "$work/ramdisk"
           install -m 644 kernel7/exynos990-r8s.dtb "$work/"
           gzip -n -c kernel7/Image > "$work/Image.gz"
           cp -a samsung-template/build/ramdisk/. "$work/ramdisk/"
+          mount_points=(debug_ramdisk dev metadata mnt proc second_stage_resources sys system)
+          for directory in "${mount_points[@]}"; do
+            install -d -m 755 "$work/ramdisk/$directory"
+          done
           # The ramdisk must not format or run filesystem repair during bring-up.
           sed -i -e 's/,formattable//g' -e 's/,check\(,\|$\)/\1/g' "$work/ramdisk/fstab.exynos990"
           if awk '!/^#/ && NF >= 5 { print $5 }' "$work/ramdisk/fstab.exynos990" |
@@ -129,6 +121,11 @@ jobs:
           fi
           (cd "$work/ramdisk" && find . -mindepth 1 -print0 | sort -z |
             cpio --null --reproducible -o -H newc -R 0:0 | gzip -n) > "$work/android-ramdisk.cpio.gz"
+          gzip -dc "$work/android-ramdisk.cpio.gz" | cpio -it --quiet > "$work/ramdisk-files"
+          grep -Fx init "$work/ramdisk-files"
+          for directory in "${mount_points[@]}"; do
+            grep -Fx "$directory" "$work/ramdisk-files"
+          done
           install -m 644 sleepyhead/scripts/sleepyhead/r8s-android.its "$work/"
           (cd "$work" && mkimage -f r8s-android.its sleepyhead-r8s.itb)
           template_out=samsung-template/build/out/r8s
@@ -174,8 +171,6 @@ jobs:
 
       - name: Package the verified SM-G780F boot and DTBO images
         shell: bash
-        env:
-          QUALIFICATION_RUN: ${{ steps.kernel.outputs.run_id }}
         run: |
           mkdir dist
           package=dist/Sleepyhead-Kernel7-r8s-test.zip
@@ -206,10 +201,11 @@ jobs:
           PY
 
           install -m 644 kernel7/source-commit dist/source-commit
+          install -m 644 kernel7/kernel.config dist/kernel.config
           git -C samsung-template rev-parse HEAD > dist/samsung-source-commit
           install -m 644 boot-shim/u-boot.source-tree dist/u-boot.source-tree
-          printf '%s\n' "$QUALIFICATION_RUN" > dist/qualification-run
-          (cd dist && sha256sum Sleepyhead-Kernel7-r8s-test.zip source-commit \
+          printf '%s\n' "$GITHUB_RUN_ID" > dist/qualification-run
+          (cd dist && sha256sum Sleepyhead-Kernel7-r8s-test.zip source-commit kernel.config \
             samsung-source-commit u-boot.source-tree qualification-run > SHA256SUMS)
 
       - name: Upload the r8s recovery test ZIP

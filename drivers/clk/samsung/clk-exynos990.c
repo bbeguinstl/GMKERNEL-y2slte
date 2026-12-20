@@ -8,6 +8,7 @@
 #include <linux/clk-provider.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
+#include <linux/pm_runtime.h>
 
 #include <dt-bindings/clock/samsung,exynos990.h>
 
@@ -2877,6 +2878,73 @@ static const struct samsung_cmu_info vts_cmu_info __initconst = {
 	.nr_clk_regs = ARRAY_SIZE(vts_clk_regs),
 };
 
+/* CMU_MFC0 (0x18600000), as described in the Exynos 9830 clock tables. */
+#define PLL_CON0_MUX_CLKCMU_MFC0_MFC0_USER	0x0600
+#define CLK_CON_GAT_MFC0_ACLK			0x2024
+#define CLK_CON_GAT_MFC0_SYSMMU0			0x205c
+#define CLK_CON_GAT_MFC0_SYSMMU1			0x2064
+
+static const unsigned long mfc0_clk_regs[] __initconst = {
+	PLL_CON0_MUX_CLKCMU_MFC0_MFC0_USER,
+	CLK_CON_GAT_MFC0_ACLK,
+	CLK_CON_GAT_MFC0_SYSMMU0,
+	CLK_CON_GAT_MFC0_SYSMMU1,
+};
+
+PNAME(mout_mfc0_user_p) = { "oscclk", "dout_cmu_mfc0_mfc0" };
+
+static const struct samsung_mux_clock mfc0_mux_clks[] __initconst = {
+	MUX(CLK_MOUT_MFC0_USER, "mout_mfc0_user", mout_mfc0_user_p,
+	    PLL_CON0_MUX_CLKCMU_MFC0_MFC0_USER, 4, 1),
+};
+
+static const struct samsung_gate_clock mfc0_gate_clks[] __initconst = {
+	GATE(CLK_GOUT_MFC0_ACLK, "gout_mfc0_aclk", "mout_mfc0_user",
+	     CLK_CON_GAT_MFC0_ACLK, 21, 0, 0),
+	GATE(CLK_GOUT_MFC0_SYSMMU0, "gout_mfc0_sysmmu0", "mout_mfc0_user",
+	     CLK_CON_GAT_MFC0_SYSMMU0, 21, 0, 0),
+	GATE(CLK_GOUT_MFC0_SYSMMU1, "gout_mfc0_sysmmu1", "mout_mfc0_user",
+	     CLK_CON_GAT_MFC0_SYSMMU1, 21, 0, 0),
+};
+
+static const struct samsung_cmu_info mfc0_cmu_info __initconst = {
+	.mux_clks = mfc0_mux_clks,
+	.nr_mux_clks = ARRAY_SIZE(mfc0_mux_clks),
+	.gate_clks = mfc0_gate_clks,
+	.nr_gate_clks = ARRAY_SIZE(mfc0_gate_clks),
+	.nr_clk_ids = CLK_GOUT_MFC0_SYSMMU1 + 1,
+	.clk_regs = mfc0_clk_regs,
+	.nr_clk_regs = ARRAY_SIZE(mfc0_clk_regs),
+	.clk_name = "bus",
+};
+
+static int __init exynos990_mfc0_cmu_probe(struct platform_device *pdev)
+{
+	return exynos_arm64_register_cmu_pm(pdev, true);
+}
+
+static const struct of_device_id exynos990_mfc0_cmu_of_match[] = {
+	{ .compatible = "samsung,exynos990-cmu-mfc0", .data = &mfc0_cmu_info },
+	{ }
+};
+
+static const struct dev_pm_ops exynos990_mfc0_cmu_pm_ops = {
+	SET_RUNTIME_PM_OPS(exynos_arm64_cmu_suspend, exynos_arm64_cmu_resume,
+			   NULL)
+	SET_NOIRQ_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
+				     pm_runtime_force_resume)
+};
+
+static struct platform_driver exynos990_mfc0_cmu_driver __refdata = {
+	.driver = {
+		.name = "exynos990-cmu-mfc0",
+		.of_match_table = exynos990_mfc0_cmu_of_match,
+		.pm = &exynos990_mfc0_cmu_pm_ops,
+		.suppress_bind_attrs = true,
+	},
+	.probe = exynos990_mfc0_cmu_probe,
+};
+
 /* ----- platform_driver ----- */
 
 static int __init exynos990_cmu_probe(struct platform_device *pdev)
@@ -2921,7 +2989,12 @@ static struct platform_driver exynos990_cmu_driver __refdata = {
 
 static int __init exynos990_cmu_init(void)
 {
-	return platform_driver_register(&exynos990_cmu_driver);
+	static struct platform_driver * const drivers[] = {
+		&exynos990_cmu_driver,
+		&exynos990_mfc0_cmu_driver,
+	};
+
+	return platform_register_drivers(drivers, ARRAY_SIZE(drivers));
 }
 
 core_initcall(exynos990_cmu_init);

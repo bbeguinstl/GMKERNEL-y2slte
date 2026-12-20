@@ -18,12 +18,17 @@ on:
       - scripts/sleepyhead/prepare-android-shim.py
       - scripts/sleepyhead/r8s-android.its
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      r8s_boot_test:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: exynos990-mainline-7-${{ github.sha }}
+  group: exynos990-mainline-7-${{ github.sha }}-${{ inputs.r8s_boot_test || false }}
   cancel-in-progress: true
 
 jobs:
@@ -31,6 +36,8 @@ jobs:
     name: Compile kernel and available Exynos 990 device trees
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      R8S_BOOT_TEST: ${{ inputs.r8s_boot_test || false }}
     steps:
       - name: Checkout source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -55,6 +62,10 @@ jobs:
           make O="$build_dir" exynos9830_defconfig
           model_profile=arch/arm64/configs/r8s.config
           scripts/kconfig/merge_config.sh -m -O "$build_dir" "$build_dir/.config" "$model_profile"
+          if [[ "$R8S_BOOT_TEST" == "true" ]]; then
+            scripts/kconfig/merge_config.sh -m -O "$build_dir" "$build_dir/.config" \
+              arch/arm64/configs/r8s_boot_diag.config
+          fi
           # Android uses an external boot ramdisk. The CI artifact has no userspace.
           scripts/config --file "$build_dir/.config" --set-str INITRAMFS_SOURCE ""
           make O="$build_dir" olddefconfig
@@ -69,11 +80,24 @@ jobs:
               CONFIG_INITRAMFS_SOURCE=*|CONFIG_INITRAMFS_ROOT_UID=*|CONFIG_INITRAMFS_ROOT_GID=*)
                 continue
                 ;;
+              CONFIG_LOCALVERSION=*|'# CONFIG_FRAMEBUFFER_CONSOLE is not set')
+                if [[ "$R8S_BOOT_TEST" == "true" ]]; then
+                  continue
+                fi
+                grep -Fx "$setting" "$build_dir/.config"
+                ;;
               CONFIG_*|'# CONFIG_'*' is not set')
                 grep -Fx "$setting" "$build_dir/.config"
                 ;;
             esac
           done < "$model_profile"
+          if [[ "$R8S_BOOT_TEST" == "true" ]]; then
+            grep -Fx CONFIG_FRAMEBUFFER_CONSOLE=y "$build_dir/.config"
+            grep -Fx CONFIG_EXYNOS990_BOOT_TRACE_INIT=y "$build_dir/.config"
+            grep -Fx CONFIG_USB_DWC3_CONNECTED_WAKELOCK=y "$build_dir/.config"
+            grep -Fx CONFIG_DYNAMIC_FREQ=y "$build_dir/.config"
+            grep -Fx '# CONFIG_PANEL_BACKLIGHT_PAC_3_0 is not set' "$build_dir/.config"
+          fi
 
       - name: Compile common kernel, modules and device trees
         shell: bash
@@ -81,14 +105,22 @@ jobs:
           export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
           build_dir="$RUNNER_TEMP/kernel"
           manifest=scripts/sleepyhead/exynos990-devices.json
-          targets="$(jq -er 'to_entries[] | select(.value.dtb != null) | [.key, .value.dtb] | @tsv' "$manifest")"
+          targets="$(jq -er --arg r8s_only "$R8S_BOOT_TEST" '
+            to_entries[] | select(.value.dtb != null)
+            | select($r8s_only != "true" or .key == "r8s")
+            | [.key, .value.dtb] | @tsv
+          ' "$manifest")"
           dtbs=()
           while IFS=$'\t' read -r device dtb; do
             test -f "arch/arm64/boot/dts/exynos/${dtb%.dtb}.dts"
             dtbs+=("exynos/$dtb")
           done <<< "$targets"
 
-          make O="$build_dir" -j"$(nproc)" Image modules "${dtbs[@]}"
+          build_targets=(Image "${dtbs[@]}")
+          if [[ "$R8S_BOOT_TEST" != "true" ]]; then
+            build_targets+=(modules)
+          fi
+          make O="$build_dir" -j"$(nproc)" "${build_targets[@]}"
 
           artifact="$GITHUB_WORKSPACE/qualification"
           mkdir -p "$artifact"
@@ -116,6 +148,14 @@ jobs:
             fi
             printf '%s: %s\n' "$device" "$(fdtget -t s "$artifact/$dtb" / model)"
           done <<< "$targets"
+          if [[ "$R8S_BOOT_TEST" == "true" ]]; then
+            board="$artifact/exynos990-r8s.dtb"
+            for node in /soc@0/isp@17330000 /soc@0/video-codec@186d0000; do
+              test "$(fdtget -t s "$board" "$node" status)" = disabled
+              fdtget -t x "$board" "$node" reg
+            done
+            fdtget -t x "$board" /ea8079_ddi dynamic_freq
+          fi
           install -m 644 "$manifest" "$artifact/devices.json"
           printf '%s\n' "$GITHUB_SHA" > "$artifact/source-commit"
           cd "$artifact"
@@ -130,6 +170,7 @@ jobs:
           retention-days: 14
 
       - name: Stage the r8s Android modules with their dependencies
+        if: ${{ !inputs.r8s_boot_test }}
         shell: bash
         run: |
           export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
@@ -145,6 +186,7 @@ jobs:
           (cd "$modules" && sha256sum kernel.release source-commit lib/modules/* > SHA256SUMS)
 
       - name: Upload the r8s module bundle
+        if: ${{ !inputs.r8s_boot_test }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: r8s-kernel7-android-modules

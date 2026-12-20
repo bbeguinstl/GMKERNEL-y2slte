@@ -839,6 +839,7 @@
 };
 
 #include "exynos990-r8s-display.dtsi"
+#include "exynos990-r8s-media.dtsi"
 
 /* Keep G3D powered while the Mali driver and ACPM share the domain. */
 &pd_g3d {

@@ -5,6 +5,22 @@
 #include "exynos990-dpu30.dtsi"
 
 / {
+	/* EA8079 FFC and D-PHY settings from the SM-G780F firmware DT. */
+	r8s_freq_1110: panel-frequency-1110 {
+		hs-clk = <1110>;
+		pmsk = <0x02 0xab 0x02 0xc4ec 0x0d 0x04 0 0 0 0 0 0 0 0>;
+	};
+
+	r8s_freq_1114: panel-frequency-1114 {
+		hs-clk = <1114>;
+		pmsk = <0x02 0xab 0x02 0x6276 0x0d 0x04 0 0 0 0 0 0 0 0>;
+	};
+
+	r8s_freq_1124: panel-frequency-1124 {
+		hs-clk = <1124>;
+		pmsk = <0x02 0xad 0x02 0xec4f 0x0d 0x04 0 0 0 0 0 0 0 0>;
+	};
+
 	ea8079: ea8079_ddi {
 		id = <0x800040>;
 		mode = <2>;	/* 0: video mode, 1: DP command mode, 2: MIPI command mode */
@@ -14,6 +30,7 @@
 		timing,h-porch = <2 2 2>;
 		timing,v-porch = <15 3 1>;
 		timing,dsi-hs-clk = <1110>;	/* <1110> - <2 171 2 -15124> */
+		dynamic_freq = <&r8s_freq_1110 &r8s_freq_1114 &r8s_freq_1124>;
 		timing,pmsk = <
 			0x02 0xAB 0x02 0xC4EC	/* p m s k */
 			0x0 0x0 0x0 0x0	/* mfr mrr sel_pf icp */

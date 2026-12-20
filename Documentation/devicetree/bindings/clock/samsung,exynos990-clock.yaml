@@ -33,6 +33,7 @@ properties:
       - samsung,exynos990-cmu-peric1
       - samsung,exynos990-cmu-peric0
       - samsung,exynos990-cmu-hsi0
+      - samsung,exynos990-cmu-mfc0
       - samsung,exynos990-cmu-peris
       - samsung,exynos990-cmu-top
 
@@ -50,6 +51,9 @@ properties:
   reg:
     maxItems: 1
 
+  power-domains:
+    maxItems: 1
+
 required:
   - compatible
   - clocks
@@ -58,6 +62,23 @@ required:
   - reg
 
 allOf:
+  - if:
+      properties:
+        compatible:
+          const: samsung,exynos990-cmu-mfc0
+    then:
+      properties:
+        clocks:
+          items:
+            - description: External reference clock (26 MHz)
+            - description: MFC0 functional clock (from CMU_TOP)
+        clock-names:
+          items:
+            - const: oscclk
+            - const: bus
+      required:
+        - power-domains
+
   - if:
       properties:
         compatible:
