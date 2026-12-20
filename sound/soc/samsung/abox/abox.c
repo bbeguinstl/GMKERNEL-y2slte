@@ -1051,8 +1051,8 @@ void abox_request_dram_on(struct device *dev, unsigned int id, bool on)
 }
 EXPORT_SYMBOL(abox_request_dram_on);
 
-int abox_iommu_map(struct device *dev, unsigned long iova,
-		phys_addr_t addr, size_t bytes, void *area)
+static int abox_iommu_map_prot(struct device *dev, unsigned long iova,
+		phys_addr_t addr, size_t bytes, void *area, int prot)
 {
 	struct abox_data *data = dev_get_drvdata(dev);
 	struct abox_iommu_mapping *mapping;
@@ -1072,7 +1072,7 @@ int abox_iommu_map(struct device *dev, unsigned long iova,
 		goto out;
 	}
 
-	ret = iommu_map(data->iommu_domain, iova, addr, bytes, 0, GFP_KERNEL);
+	ret = iommu_map(data->iommu_domain, iova, addr, bytes, prot, GFP_KERNEL);
 	if (ret < 0) {
 		devm_kfree(dev, mapping);
 		dev_err(dev, "iommu_map(%#lx) fail: %d\n", iova, ret);
@@ -1089,6 +1089,11 @@ int abox_iommu_map(struct device *dev, unsigned long iova,
 	spin_unlock_irqrestore(&data->iommu_lock, flags);
 out:
 	return ret;
+}
+int abox_iommu_map(struct device *dev, unsigned long iova,
+		phys_addr_t addr, size_t bytes, void *area)
+{
+	return abox_iommu_map_prot(dev, iova, addr, bytes, area, 0);
 }
 EXPORT_SYMBOL(abox_iommu_map);
 
@@ -3122,7 +3127,16 @@ static int __init abox_rmem_setup(struct reserved_mem *rmem)
 	abox_rmem = rmem;
 	return 0;
 }
-RESERVEDMEM_OF_DECLARE(abox_rmem, "exynos,abox_rmem", abox_rmem_setup);
+/* 7.x: RESERVEDMEM_OF_DECLARE takes ops; a bare function here is jumped through as data */
+static int __init abox_rmem_setup_node_init(unsigned long node, struct reserved_mem *rmem)
+{
+	return abox_rmem_setup(rmem);
+}
+
+static const struct reserved_mem_ops abox_rmem_ops = {
+	.node_init = abox_rmem_setup_node_init,
+};
+RESERVEDMEM_OF_DECLARE(abox_rmem, "exynos,abox_rmem", &abox_rmem_ops);
 
 static int samsung_abox_probe(struct platform_device *pdev)
 {
@@ -3143,7 +3157,6 @@ static int samsung_abox_probe(struct platform_device *pdev)
 	dma_set_mask(dev, DMA_BIT_MASK(36));
 	platform_set_drvdata(pdev, data);
 	data->dev = dev;
-	p_abox_data = data;
 
 	abox_probe_quirks(data, np);
 	init_waitqueue_head(&data->ipc_wait_queue);
@@ -3205,10 +3218,8 @@ static int samsung_abox_probe(struct platform_device *pdev)
 
 
 	data->iommu_domain = iommu_get_domain_for_dev(dev);
-	if (IS_ERR(data->iommu_domain)) {
-		dev_err(dev, "Unable to get iommu domain\n");
-		return PTR_ERR(data->iommu_domain);
-	}
+	if (!data->iommu_domain)
+		return dev_err_probe(dev, -ENODEV, "Unable to get IOMMU domain\n");
 
 	ret = iommu_attach_device(data->iommu_domain, dev);
 	if (ret < 0) {
@@ -3223,8 +3234,13 @@ static int samsung_abox_probe(struct platform_device *pdev)
 	data->dram_base_phys = abox_rmem->base;
 	data->dram_base = rmem_vmap(abox_rmem);
 	dev_info(dev, "%s(%#x) alloc\n", "dram firmware", DRAM_FIRMWARE_SIZE);
-	abox_iommu_map(dev, IOVA_DRAM_FIRMWARE, data->dram_base_phys,
-			DRAM_FIRMWARE_SIZE, data->dram_base);
+	if (!data->dram_base)
+		return -ENOMEM;
+	ret = abox_iommu_map_prot(dev, IOVA_DRAM_FIRMWARE,
+			data->dram_base_phys, DRAM_FIRMWARE_SIZE, data->dram_base,
+			IOMMU_READ | IOMMU_WRITE);
+	if (ret)
+		return ret;
 
 	paddr = shm_get_vss_base();
 	dev_info(dev, "%s(%#x) alloc\n", "vss firmware", shm_get_vss_size());
@@ -3332,6 +3348,8 @@ static int samsung_abox_probe(struct platform_device *pdev)
 			data->timer_base,
 			&abox_timer_regmap_config);
 
+	/* Late init must only see an instance that acquired its resources. */
+	p_abox_data = data;
 	abox_qos_init(dev);
 
 	pm_runtime_enable(dev);

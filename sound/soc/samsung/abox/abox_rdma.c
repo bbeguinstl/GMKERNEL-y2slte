@@ -145,8 +145,16 @@ static int __init abox_rdma_compr_buffer_setup(struct reserved_mem *rmem)
 	return 0;
 }
 
-RESERVEDMEM_OF_DECLARE(abox_rdma_compr_buffer, "exynos,abox_rdma_compr_buffer",
-		abox_rdma_compr_buffer_setup);
+/* 7.x: RESERVEDMEM_OF_DECLARE takes ops; a bare function here is jumped through as data */
+static int __init abox_rdma_compr_buffer_setup_node_init(unsigned long node, struct reserved_mem *rmem)
+{
+	return abox_rdma_compr_buffer_setup(rmem);
+}
+
+static const struct reserved_mem_ops abox_rdma_compr_buffer_ops = {
+	.node_init = abox_rdma_compr_buffer_setup_node_init,
+};
+RESERVEDMEM_OF_DECLARE(abox_rdma_compr_buffer, "exynos,abox_rdma_compr_buffer", &abox_rdma_compr_buffer_ops);
 
 static void abox_rdma_mailbox_write(struct device *dev, u32 index, u32 value)
 {

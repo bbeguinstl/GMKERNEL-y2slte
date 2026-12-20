@@ -1951,7 +1951,7 @@ static int picasso_audio_probe(struct platform_device *pdev)
 		link->ignore_suspend = 1;
 	}
 
-	if (of_property_read_bool(np, "samsung,routing")) {
+	if (of_property_present(np, "samsung,routing")) {
 		ret = snd_soc_of_parse_audio_routing(card, "samsung,routing");
 		if (ret)
 			return ret;

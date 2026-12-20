@@ -37,7 +37,16 @@ static int __init abox_pci_rmem_setup(struct reserved_mem *rmem)
 	return 0;
 }
 
-RESERVEDMEM_OF_DECLARE(abox_rmem, "exynos,abox_pci_rmem", abox_pci_rmem_setup);
+/* 7.x: RESERVEDMEM_OF_DECLARE takes ops; a bare function here is jumped through as data */
+static int __init abox_pci_rmem_setup_node_init(unsigned long node, struct reserved_mem *rmem)
+{
+	return abox_pci_rmem_setup(rmem);
+}
+
+static const struct reserved_mem_ops abox_rmem_ops = {
+	.node_init = abox_pci_rmem_setup_node_init,
+};
+RESERVEDMEM_OF_DECLARE(abox_rmem, "exynos,abox_pci_rmem", &abox_rmem_ops);
 
 static void *abox_rmem_pci_phys_addr_vmap(phys_addr_t addr_phys,
 		size_t addr_size)

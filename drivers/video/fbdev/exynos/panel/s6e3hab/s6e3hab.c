@@ -312,6 +312,10 @@ static void print_gamma_table(struct panel_info *panel_data, int id)
 	struct panel_bl_device *panel_bl = &panel->panel_bl;
 	struct maptbl *gamma_maptbl = NULL;
 	struct brightness_table *brt_tbl;
+
+	if (panel_log_level < 7)
+		return;
+
 	brt_tbl = &panel_bl->subdev[id].brt_tbl;
 
 #ifdef CONFIG_SUPPORT_HMD
@@ -335,7 +339,7 @@ static void print_gamma_table(struct panel_info *panel_data, int id)
 				len += snprintf(strbuf + len, max(1024 - len, 0),
 						"%02X ", gamma_maptbl->arr[index]);
 			}
-			panel_info("%s\n", strbuf);
+			panel_dbg("%s\n", strbuf);
 		}
 	}
 }

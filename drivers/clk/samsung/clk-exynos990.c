@@ -2658,6 +2658,225 @@ static void __init exynos990_cmu_peris_init(struct device_node *np)
 CLK_OF_DECLARE(exynos990_cmu_peris, "samsung,exynos990-cmu-peris",
 	       exynos990_cmu_peris_init);
 
+/* ---- CMU_AUD --------------------------------------------------------------- */
+
+/*
+ * Only the ABOX audio clocks: the cores' clock, the bus gates and the Q-channel
+ * BCLK gates stay as S-Boot sets them (automatic gating).
+ */
+#define CLKS_NR_AUD			(CLK_DOUT_AUD_DSIF + 1)
+
+#define CLK_CON_MUX_MUX_CLK_AUD_CNT	0x1000
+#define CLK_CON_MUX_MUX_CLK_AUD_DSIF	0x1008
+#define CLK_CON_MUX_MUX_CLK_AUD_UAIF(x)	(0x100c + 4 * (x))
+#define CLK_CON_DIV_DIV_CLK_AUD_AUDIF	0x1800
+#define CLK_CON_DIV_DIV_CLK_AUD_BUS	0x1804
+#define CLK_CON_DIV_DIV_CLK_AUD_CNT	0x180c
+#define CLK_CON_DIV_DIV_CLK_AUD_DMIC0	0x1818
+#define CLK_CON_DIV_DIV_CLK_AUD_DMIC1	0x181c
+#define CLK_CON_DIV_DIV_CLK_AUD_DSIF	0x1820
+#define CLK_CON_DIV_DIV_CLK_AUD_UAIF(x)	(0x182c + 4 * (x))
+
+static const unsigned long aud_clk_regs[] __initconst = {
+	CLK_CON_MUX_MUX_CLK_AUD_CNT,
+	CLK_CON_MUX_MUX_CLK_AUD_DSIF,
+	CLK_CON_MUX_MUX_CLK_AUD_UAIF(0), CLK_CON_MUX_MUX_CLK_AUD_UAIF(1),
+	CLK_CON_MUX_MUX_CLK_AUD_UAIF(2), CLK_CON_MUX_MUX_CLK_AUD_UAIF(3),
+	CLK_CON_MUX_MUX_CLK_AUD_UAIF(4), CLK_CON_MUX_MUX_CLK_AUD_UAIF(5),
+	CLK_CON_MUX_MUX_CLK_AUD_UAIF(6),
+	CLK_CON_DIV_DIV_CLK_AUD_AUDIF,
+	CLK_CON_DIV_DIV_CLK_AUD_BUS,
+	CLK_CON_DIV_DIV_CLK_AUD_CNT,
+	CLK_CON_DIV_DIV_CLK_AUD_DMIC0,
+	CLK_CON_DIV_DIV_CLK_AUD_DMIC1,
+	CLK_CON_DIV_DIV_CLK_AUD_DSIF,
+	CLK_CON_DIV_DIV_CLK_AUD_UAIF(0), CLK_CON_DIV_DIV_CLK_AUD_UAIF(1),
+	CLK_CON_DIV_DIV_CLK_AUD_UAIF(2), CLK_CON_DIV_DIV_CLK_AUD_UAIF(3),
+	CLK_CON_DIV_DIV_CLK_AUD_UAIF(4), CLK_CON_DIV_DIV_CLK_AUD_UAIF(5),
+	CLK_CON_DIV_DIV_CLK_AUD_UAIF(6),
+};
+
+/*
+ * shortcut: PLL_AUD0/1 are fixed at the rates S-Boot programs (the 48 kHz family
+ * and stock's first AUD1 entry); ABOX's 44.1 kHz PLL switch and its ppb trimming
+ * become no-ops. Model the pll_0732x if 44.1 kHz streams come out off-pitch.
+ */
+static const struct samsung_fixed_rate_clock aud_fixed_clks[] __initconst = {
+	FRATE(CLK_PLL_AUD0, "fout_aud_pll0", NULL, 0, 1179648040),
+	FRATE(CLK_PLL_AUD1, "fout_aud_pll1", NULL, 0, 67737600),
+	FRATE(0, "ioclk_audiocdclk", NULL, 0, 10000000),
+	FRATE(0, "audio_lif_bclki", NULL, 0, 100000000),
+	FRATE(0, "clkio_aud_dsif", NULL, 0, 0),
+};
+
+PNAME(mout_aud_cnt_p)		= { "dout_aud_audif", "fout_aud_pll1" };
+PNAME(mout_aud_dsif_p)		= { "dout_aud_dsif_div", "clkio_aud_dsif" };
+PNAME(mout_aud_uaif_p)		= { "dout_aud_audif", "ioclk_audiocdclk",
+				    "fout_aud_pll1", "oscclk" };
+PNAME(mout_aud_uaif6_p)		= { "dout_aud_audif", "audio_lif_bclki",
+				    "fout_aud_pll1", "oscclk" };
+
+#define AUD_UAIF_MUX(n, p)						\
+	MUX(CLK_MOUT_AUD_UAIF##n, "mout_aud_uaif" #n, p,		\
+	    CLK_CON_MUX_MUX_CLK_AUD_UAIF(n), 0, 2)
+
+static const struct samsung_mux_clock aud_mux_clks[] __initconst = {
+	MUX(CLK_MOUT_AUD_CNT, "mout_aud_cnt", mout_aud_cnt_p,
+	    CLK_CON_MUX_MUX_CLK_AUD_CNT, 0, 1),
+	MUX(CLK_MOUT_AUD_DSIF, "mout_aud_dsif", mout_aud_dsif_p,
+	    CLK_CON_MUX_MUX_CLK_AUD_DSIF, 0, 1),
+	AUD_UAIF_MUX(0, mout_aud_uaif_p),
+	AUD_UAIF_MUX(1, mout_aud_uaif_p),
+	AUD_UAIF_MUX(2, mout_aud_uaif_p),
+	AUD_UAIF_MUX(3, mout_aud_uaif_p),
+	AUD_UAIF_MUX(4, mout_aud_uaif_p),
+	AUD_UAIF_MUX(5, mout_aud_uaif_p),
+	AUD_UAIF_MUX(6, mout_aud_uaif6_p),
+};
+
+#define AUD_UAIF_DIV(n)							\
+	DIV(CLK_DOUT_AUD_UAIF##n, "dout_aud_uaif" #n, "mout_aud_uaif" #n,	\
+	    CLK_CON_DIV_DIV_CLK_AUD_UAIF(n), 0, 9)
+
+static const struct samsung_div_clock aud_div_clks[] __initconst = {
+	DIV(CLK_DOUT_AUD_AUDIF, "dout_aud_audif", "fout_aud_pll0",
+	    CLK_CON_DIV_DIV_CLK_AUD_AUDIF, 0, 9),
+	DIV(CLK_DOUT_AUD_BUS, "dout_aud_bus", "fout_aud_pll0",
+	    CLK_CON_DIV_DIV_CLK_AUD_BUS, 0, 3),
+	DIV(CLK_DOUT_AUD_CNT, "dout_aud_cnt", "mout_aud_cnt",
+	    CLK_CON_DIV_DIV_CLK_AUD_CNT, 0, 9),
+	DIV(CLK_DOUT_AUD_DMIC0, "dout_aud_dmic0", "fout_aud_pll0",
+	    CLK_CON_DIV_DIV_CLK_AUD_DMIC0, 0, 5),
+	DIV(CLK_DOUT_AUD_DMIC1, "dout_aud_dmic1", "fout_aud_pll1",
+	    CLK_CON_DIV_DIV_CLK_AUD_DMIC1, 0, 2),
+	/* DSIF's divider, then its mux: what ABOX calls the DSIF bclk */
+	DIV(CLK_DOUT_AUD_DSIF, "dout_aud_dsif_div", "fout_aud_pll1",
+	    CLK_CON_DIV_DIV_CLK_AUD_DSIF, 0, 9),
+	AUD_UAIF_DIV(0), AUD_UAIF_DIV(1), AUD_UAIF_DIV(2), AUD_UAIF_DIV(3),
+	AUD_UAIF_DIV(4), AUD_UAIF_DIV(5), AUD_UAIF_DIV(6),
+};
+
+static const struct samsung_cmu_info aud_cmu_info __initconst = {
+	.fixed_clks = aud_fixed_clks,
+	.nr_fixed_clks = ARRAY_SIZE(aud_fixed_clks),
+	.mux_clks = aud_mux_clks,
+	.nr_mux_clks = ARRAY_SIZE(aud_mux_clks),
+	.div_clks = aud_div_clks,
+	.nr_div_clks = ARRAY_SIZE(aud_div_clks),
+	.nr_clk_ids = CLKS_NR_AUD,
+	.clk_regs = aud_clk_regs,
+	.nr_clk_regs = ARRAY_SIZE(aud_clk_regs),
+};
+
+/* ---- CMU_VTS --------------------------------------------------------------- */
+
+#define CLKS_NR_VTS			(CLK_DOUT_VTS_SERIAL_LIF + 1)
+
+#define PLL_CON0_MUX_CLKCMU_VTS_AUD0_USER	0x0600
+#define PLL_CON0_MUX_CLKCMU_VTS_AUD1_USER	0x0610
+#define PLL_CON0_MUX_CLKCMU_VTS_BUS_USER	0x0620
+#define PLL_CON0_MUX_CLKCMU_VTS_RCO_USER	0x0630
+#define CLK_CON_MUX_MUX_CLK_VTS_BUS		0x1000
+#define CLK_CON_MUX_MUX_CLK_VTS_DMIC_AUD	0x1004
+#define CLK_CON_MUX_MUX_CLK_VTS_DMIC_IF		0x1008
+#define CLK_CON_MUX_MUX_CLK_VTS_SERIAL_LIF	0x100c
+#define CLK_CON_DIV_DIV_CLK_VTS_BUS		0x1800
+#define CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD	0x1804
+#define CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD_DIV2	0x1808
+#define CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD_PAD	0x180c
+#define CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF		0x1810
+#define CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF_DIV2	0x1814
+#define CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF_PAD	0x1818
+#define CLK_CON_DIV_DIV_CLK_VTS_SERIAL_LIF	0x181c
+
+static const unsigned long vts_clk_regs[] __initconst = {
+	PLL_CON0_MUX_CLKCMU_VTS_AUD0_USER,
+	PLL_CON0_MUX_CLKCMU_VTS_AUD1_USER,
+	PLL_CON0_MUX_CLKCMU_VTS_BUS_USER,
+	PLL_CON0_MUX_CLKCMU_VTS_RCO_USER,
+	CLK_CON_MUX_MUX_CLK_VTS_BUS,
+	CLK_CON_MUX_MUX_CLK_VTS_DMIC_AUD,
+	CLK_CON_MUX_MUX_CLK_VTS_DMIC_IF,
+	CLK_CON_MUX_MUX_CLK_VTS_SERIAL_LIF,
+	CLK_CON_DIV_DIV_CLK_VTS_BUS,
+	CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD,
+	CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD_DIV2,
+	CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD_PAD,
+	CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF,
+	CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF_DIV2,
+	CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF_PAD,
+	CLK_CON_DIV_DIV_CLK_VTS_SERIAL_LIF,
+};
+
+/*
+ * The VTS RC oscillator and its /2. shortcut: CLKCMU_VTS_BUS comes from CMU_APM,
+ * which has no driver; it is fixed at 0 so VTS's 120 MHz bus request picks
+ * nothing. Add CMU_APM if the VTS core (voice wakeup) needs its bus clock.
+ */
+static const struct samsung_fixed_rate_clock vts_fixed_clks[] __initconst = {
+	FRATE(0, "clk_rco_vts", NULL, 0, 49152000),
+	FRATE(0, "oscclk_rco_vts", NULL, 0, 24576000),
+	FRATE(0, "clkcmu_vts_bus", NULL, 0, 0),
+};
+
+PNAME(mout_vts_rco_user_p)	= { "oscclk_rco_vts", "clk_rco_vts" };
+PNAME(mout_vts_bus_user_p)	= { "oscclk_rco_vts", "clkcmu_vts_bus" };
+PNAME(mout_vts_aud0_user_p)	= { "oscclk_rco_vts", "dout_aud_dmic0" };
+PNAME(mout_vts_aud1_user_p)	= { "oscclk_rco_vts", "dout_aud_dmic1" };
+PNAME(mout_vts_bus_p)		= { "mout_vts_rco_user", "mout_vts_bus_user" };
+PNAME(mout_vts_dmic_p)		= { "mout_vts_rco_user", "mout_vts_aud0_user",
+				    "mout_vts_aud1_user", "oscclk_rco_vts" };
+
+static const struct samsung_mux_clock vts_mux_clks[] __initconst = {
+	MUX(CLK_MOUT_VTS_RCO_USER, "mout_vts_rco_user", mout_vts_rco_user_p,
+	    PLL_CON0_MUX_CLKCMU_VTS_RCO_USER, 4, 1),
+	MUX(CLK_MOUT_VTS_BUS_USER, "mout_vts_bus_user", mout_vts_bus_user_p,
+	    PLL_CON0_MUX_CLKCMU_VTS_BUS_USER, 4, 1),
+	MUX(CLK_MOUT_VTS_AUD0_USER, "mout_vts_aud0_user", mout_vts_aud0_user_p,
+	    PLL_CON0_MUX_CLKCMU_VTS_AUD0_USER, 4, 1),
+	MUX(CLK_MOUT_VTS_AUD1_USER, "mout_vts_aud1_user", mout_vts_aud1_user_p,
+	    PLL_CON0_MUX_CLKCMU_VTS_AUD1_USER, 4, 1),
+	MUX(CLK_MOUT_VTS_BUS, "mout_vts_bus", mout_vts_bus_p,
+	    CLK_CON_MUX_MUX_CLK_VTS_BUS, 0, 1),
+	MUX(CLK_MOUT_VTS_DMIC_AUD, "mout_vts_dmic_aud", mout_vts_dmic_p,
+	    CLK_CON_MUX_MUX_CLK_VTS_DMIC_AUD, 0, 2),
+	MUX(CLK_MOUT_VTS_DMIC_IF, "mout_vts_dmic_if", mout_vts_dmic_p,
+	    CLK_CON_MUX_MUX_CLK_VTS_DMIC_IF, 0, 2),
+	MUX(CLK_MOUT_VTS_SERIAL_LIF, "mout_vts_serial_lif", mout_vts_dmic_p,
+	    CLK_CON_MUX_MUX_CLK_VTS_SERIAL_LIF, 0, 2),
+};
+
+static const struct samsung_div_clock vts_div_clks[] __initconst = {
+	DIV(CLK_DOUT_VTS_BUS, "dout_vts_bus", "mout_vts_bus",
+	    CLK_CON_DIV_DIV_CLK_VTS_BUS, 0, 3),
+	DIV(CLK_DOUT_VTS_DMIC_AUD, "dout_vts_dmic_aud", "mout_vts_dmic_aud",
+	    CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD, 0, 8),
+	DIV(CLK_DOUT_VTS_DMIC_AUD_DIV2, "dout_vts_dmic_aud_div2",
+	    "dout_vts_dmic_aud", CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD_DIV2, 0, 3),
+	DIV(CLK_DOUT_VTS_DMIC_AUD_PAD, "dout_vts_dmic_aud_pad",
+	    "dout_vts_dmic_aud", CLK_CON_DIV_DIV_CLK_VTS_DMIC_AUD_PAD, 0, 3),
+	DIV(CLK_DOUT_VTS_DMIC_IF, "dout_vts_dmic_if", "mout_vts_dmic_if",
+	    CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF, 0, 9),
+	DIV(CLK_DOUT_VTS_DMIC_IF_DIV2, "dout_vts_dmic_if_div2",
+	    "dout_vts_dmic_if", CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF_DIV2, 0, 1),
+	DIV(CLK_DOUT_VTS_DMIC_IF_PAD, "dout_vts_dmic_if_pad",
+	    "dout_vts_dmic_if", CLK_CON_DIV_DIV_CLK_VTS_DMIC_IF_PAD, 0, 1),
+	DIV(CLK_DOUT_VTS_SERIAL_LIF, "dout_vts_serial_lif",
+	    "mout_vts_serial_lif", CLK_CON_DIV_DIV_CLK_VTS_SERIAL_LIF, 0, 9),
+};
+
+static const struct samsung_cmu_info vts_cmu_info __initconst = {
+	.fixed_clks = vts_fixed_clks,
+	.nr_fixed_clks = ARRAY_SIZE(vts_fixed_clks),
+	.mux_clks = vts_mux_clks,
+	.nr_mux_clks = ARRAY_SIZE(vts_mux_clks),
+	.div_clks = vts_div_clks,
+	.nr_div_clks = ARRAY_SIZE(vts_div_clks),
+	.nr_clk_ids = CLKS_NR_VTS,
+	.clk_regs = vts_clk_regs,
+	.nr_clk_regs = ARRAY_SIZE(vts_clk_regs),
+};
+
 /* ----- platform_driver ----- */
 
 static int __init exynos990_cmu_probe(struct platform_device *pdev)
@@ -2681,6 +2900,12 @@ static const struct of_device_id exynos990_cmu_of_match[] = {
 	}, {
 		.compatible = "samsung,exynos990-cmu-peric1",
 		.data = &peric1_cmu_info,
+	}, {
+		.compatible = "samsung,exynos990-cmu-aud",
+		.data = &aud_cmu_info,
+	}, {
+		.compatible = "samsung,exynos990-cmu-vts",
+		.data = &vts_cmu_info,
 	},
 	{ },
 };

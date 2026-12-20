@@ -126,7 +126,16 @@ static int __init abox_dbg_slog_setup(struct reserved_mem *rmem)
 	return 0;
 }
 
-RESERVEDMEM_OF_DECLARE(abox_dbg_slog, "exynos,abox_slog", abox_dbg_slog_setup);
+/* 7.x: RESERVEDMEM_OF_DECLARE takes ops; a bare function here is jumped through as data */
+static int __init abox_dbg_slog_setup_node_init(unsigned long node, struct reserved_mem *rmem)
+{
+	return abox_dbg_slog_setup(rmem);
+}
+
+static const struct reserved_mem_ops abox_dbg_slog_ops = {
+	.node_init = abox_dbg_slog_setup_node_init,
+};
+RESERVEDMEM_OF_DECLARE(abox_dbg_slog, "exynos,abox_slog", &abox_dbg_slog_ops);
 
 static void abox_dbg_slog_init(struct abox_data *data)
 {
@@ -151,7 +160,16 @@ static int __init abox_dbg_rmem_setup(struct reserved_mem *rmem)
 	return 0;
 }
 
-RESERVEDMEM_OF_DECLARE(abox_dbg_rmem, "exynos,abox_dbg", abox_dbg_rmem_setup);
+/* 7.x: RESERVEDMEM_OF_DECLARE takes ops; a bare function here is jumped through as data */
+static int __init abox_dbg_rmem_setup_node_init(unsigned long node, struct reserved_mem *rmem)
+{
+	return abox_dbg_rmem_setup(rmem);
+}
+
+static const struct reserved_mem_ops abox_dbg_rmem_ops = {
+	.node_init = abox_dbg_rmem_setup_node_init,
+};
+RESERVEDMEM_OF_DECLARE(abox_dbg_rmem, "exynos,abox_dbg", &abox_dbg_rmem_ops);
 
 static bool abox_dbg_dump_valid(int idx)
 {

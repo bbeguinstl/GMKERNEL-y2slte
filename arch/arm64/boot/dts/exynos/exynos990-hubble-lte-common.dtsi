@@ -473,3 +473,6 @@
 		};
 	};
 };
+
+/* last, so its carve-out split overrides &abox_reserved above */
+#include "exynos990-hubble-sound.dtsi"

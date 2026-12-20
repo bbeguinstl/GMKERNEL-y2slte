@@ -1,0 +1,898 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * The S20 series' ("hubble") audio on the vendor ABOX stack, from stock's
+ * exynos9830-hubble_sound.dtsi: two CS35L40 amps on hsi2c31 (bottom speaker
+ * @40 on the right channel, earpiece @41), the PDM mics on VTS's serial LIF
+ * into UAIF6, and the "picasso-prince" card One UI's audio HAL drives.
+ * Links with the dummy codec carry no codec node (snd_soc_dummy_dlc binds);
+ * DisplayPort audio has no driver, its links stay on the dummy CPU because
+ * the card's link table is positional.
+ *
+ * The amps' VA (sub PMIC LDO4, always on) and VP (battery) are left to
+ * dummies. shortcut: the sub and third mics' bias rails are the S2MPS19's
+ * LDO13/LDO14, not described on these boards yet; they stay as fixed
+ * regulators, on only if S-Boot left them on.
+ */
+
+#include "exynos990-abox-vendor.dtsi"
+
+/ {
+	micbias1: regulator-main-micbias {
+		compatible = "regulator-fixed";
+		regulator-name = "main_micbias_1p8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&gpp4 1 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	micbias2: regulator-sub-micbias {
+		compatible = "regulator-fixed";
+		regulator-name = "sub_micbias_1p8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+	};
+
+	micbias3: regulator-3rd-micbias {
+		compatible = "regulator-fixed";
+		regulator-name = "3rd_micbias_1p8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+	};
+
+	dummy_audio_cpu: audio-cpu-dummy {
+		compatible = "samsung,dummy-cpu";
+		#sound-dai-cells = <0>;
+	};
+
+	cirrus_amps {
+		compatible = "cirrus-amp";
+		cirrus,num-amps = <2>;
+		cirrus,amps = <&cs35l41_r &cs35l41_l>;
+	};
+
+	sound {
+		compatible = "samsung,picasso-prince";
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&main_mic_bias_en>;
+
+		MICBIAS1-supply = <&micbias1>;
+		MICBIAS2-supply = <&micbias2>;
+		MICBIAS3-supply = <&micbias3>;
+
+		samsung,routing = "DMIC1", "MICBIAS1",
+			"DMIC2", "MICBIAS2",
+			"DMIC3", "MICBIAS3",
+			"RECEIVER", "Left AMP SPK",
+			"SPEAKER", "Right AMP SPK",
+			"BLUETOOTH SPK", "ABOX UAIF3 Playback",
+			"ABOX UAIF3 Capture", "BLUETOOTH MIC",
+			"USB SPK", "ABOX USB Playback",
+			"ABOX USB Capture", "USB MIC",
+			"FWD SPK", "ABOX FWD Playback",
+			"ABOX FWD Capture", "FWD MIC",
+			"VTS Virtual Output", "VTS Virtual Output Mux",
+			"PAD DPDM", "DMIC1",
+			"PAD DPDM", "DMIC2",
+			"PAD DPDM", "DMIC3";
+		samsung,codec = <&cs35l41_l &cs35l41_r &vvts>;
+		samsung,prefix = "Left", "Right", "VTS";
+		samsung,aux = <&abox_effect &abox_tplg>;
+
+		rdma0 {
+			cpu {
+				sound-dai = <&abox_rdma_0 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_0 0>;
+			};
+		};
+		rdma1 {
+			cpu {
+				sound-dai = <&abox_rdma_1 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_1 0>;
+			};
+		};
+		rdma2 {
+			cpu {
+				sound-dai = <&abox_rdma_2 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_2 0>;
+			};
+		};
+		rdma3 {
+			cpu {
+				sound-dai = <&abox_rdma_3 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_3 0>;
+			};
+		};
+		rdma4 {
+			cpu {
+				sound-dai = <&abox_rdma_4 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_4 0>;
+			};
+		};
+		rdma5 {
+			cpu {
+				sound-dai = <&abox_rdma_5 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_5 0>;
+			};
+		};
+		rdma6 {
+			cpu {
+				sound-dai = <&abox_rdma_6 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_6 0>;
+			};
+		};
+		rdma7 {
+			cpu {
+				sound-dai = <&abox_rdma_7 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_7 0>;
+			};
+		};
+		rdma8 {
+			cpu {
+				sound-dai = <&abox_rdma_8 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_8 0>;
+			};
+		};
+		rdma9 {
+			cpu {
+				sound-dai = <&abox_rdma_9 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_9 0>;
+			};
+		};
+		rdma10 {
+			cpu {
+				sound-dai = <&abox_rdma_10 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_10 0>;
+			};
+		};
+		rdma11 {
+			cpu {
+				sound-dai = <&abox_rdma_11 0>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_11 0>;
+			};
+		};
+		wdma0 {
+			cpu {
+				sound-dai = <&abox_wdma_0 0>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_0 0>;
+			};
+		};
+		wdma1 {
+			cpu {
+				sound-dai = <&abox_wdma_1 0>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_1 0>;
+			};
+		};
+		wdma2 {
+			cpu {
+				sound-dai = <&abox_wdma_2 0>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_2 0>;
+			};
+		};
+		wdma3 {
+			cpu {
+				sound-dai = <&abox_wdma_3 0>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_3 0>;
+			};
+		};
+		wdma4 {
+			cpu {
+				sound-dai = <&abox_wdma_4 0>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_4 0>;
+			};
+		};
+		vts0 {
+			cpu {
+				sound-dai = <&vvts 0>;
+			};
+		};
+		vts1 {
+			cpu {
+				sound-dai = <&vvts 1>;
+			};
+		};
+		dp0_audio {
+			cpu {
+				sound-dai = <&dummy_audio_cpu>;
+			};
+		};
+		dp1_audio {
+			cpu {
+				sound-dai = <&dummy_audio_cpu>;
+			};
+		};
+		dual0 {
+			cpu {
+				sound-dai = <&abox_dual_0>;
+			};
+			platform {
+				sound-dai = <&abox_dual_0>;
+			};
+		};
+		dual1 {
+			cpu {
+				sound-dai = <&abox_dual_1>;
+			};
+			platform {
+				sound-dai = <&abox_dual_1>;
+			};
+		};
+		dual2 {
+			cpu {
+				sound-dai = <&abox_dual_2>;
+			};
+			platform {
+				sound-dai = <&abox_dual_2>;
+			};
+		};
+		dual3 {
+			cpu {
+				sound-dai = <&abox_dual_3>;
+			};
+			platform {
+				sound-dai = <&abox_dual_3>;
+			};
+		};
+		dual4 {
+			cpu {
+				sound-dai = <&abox_dual_4>;
+			};
+			platform {
+				sound-dai = <&abox_dual_4>;
+			};
+		};
+		ddma0 {
+			cpu {
+				sound-dai = <&abox_ddma_0>;
+			};
+			platform {
+				sound-dai = <&abox_ddma_0>;
+			};
+		};
+		ddma1 {
+			cpu {
+				sound-dai = <&abox_ddma_1>;
+			};
+			platform {
+				sound-dai = <&abox_ddma_1>;
+			};
+		};
+		ddma2 {
+			cpu {
+				sound-dai = <&abox_ddma_2>;
+			};
+			platform {
+				sound-dai = <&abox_ddma_2>;
+			};
+		};
+		ddma3 {
+			cpu {
+				sound-dai = <&abox_ddma_3>;
+			};
+			platform {
+				sound-dai = <&abox_ddma_3>;
+			};
+		};
+		ddma4 {
+			cpu {
+				sound-dai = <&abox_ddma_4>;
+			};
+			platform {
+				sound-dai = <&abox_ddma_4>;
+			};
+		};
+		ddma5 {
+			cpu {
+				sound-dai = <&abox_ddma_5>;
+			};
+			platform {
+				sound-dai = <&abox_ddma_5>;
+			};
+		};
+		uaif0 {
+			format = "i2s";
+			cpu {
+				sound-dai = <&abox_uaif_0>;
+			};
+		};
+		uaif1 {
+			format = "i2s";
+			cpu {
+				sound-dai = <&abox_uaif_1>;
+			};
+		};
+		uaif2 {
+			format = "dsp_a";
+			cpu {
+				sound-dai = <&abox_uaif_2>;
+			};
+			codec {
+				sound-dai = <&cs35l41_l 0 &cs35l41_r 0>;
+			};
+		};
+		uaif3 {
+			format = "i2s";
+			cpu {
+				sound-dai = <&abox_uaif_3>;
+			};
+		};
+		uaif4 {
+			format = "i2s";
+			cpu {
+				sound-dai = <&abox_uaif_4>;
+			};
+		};
+		uaif5 {
+			format = "i2s";
+			cpu {
+				sound-dai = <&abox_uaif_5>;
+			};
+		};
+		uaif6 {
+			format = "dsp_a";
+			bitclock-master;
+			bitclock-inversion;
+			frame-master;
+
+			cpu {
+				sound-dai = <&abox_uaif_6>;
+			};
+			codec {
+				sound-dai = <&vts_s_lif 0>;
+			};
+		};
+		dsif0 {
+			format = "pdm";
+			cpu {
+				sound-dai = <&abox_dsif>;
+			};
+		};
+		sifs0 {
+			cpu {
+				sound-dai = <&vabox 0>;
+			};
+		};
+		sifs1 {
+			cpu {
+				sound-dai = <&vabox 1>;
+			};
+		};
+		sifs2 {
+			cpu {
+				sound-dai = <&vabox 2>;
+			};
+		};
+		sifs3 {
+			cpu {
+				sound-dai = <&vabox 3>;
+			};
+		};
+		sifs4 {
+			cpu {
+				sound-dai = <&vabox 4>;
+			};
+		};
+		sifs5 {
+			cpu {
+				sound-dai = <&vabox 5>;
+			};
+		};
+		nsrc0 {
+			cpu {
+				sound-dai = <&vabox 6>;
+			};
+		};
+		nsrc1 {
+			cpu {
+				sound-dai = <&vabox 7>;
+			};
+		};
+		nsrc2 {
+			cpu {
+				sound-dai = <&vabox 8>;
+			};
+		};
+		nsrc3 {
+			cpu {
+				sound-dai = <&vabox 9>;
+			};
+		};
+		nsrc4 {
+			cpu {
+				sound-dai = <&vabox 10>;
+			};
+		};
+		rdma0_be {
+			cpu {
+				sound-dai = <&abox_rdma_0 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_0 1>;
+			};
+		};
+		rdma1_be {
+			cpu {
+				sound-dai = <&abox_rdma_1 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_1 1>;
+			};
+		};
+		rdma2_be {
+			cpu {
+				sound-dai = <&abox_rdma_2 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_2 1>;
+			};
+		};
+		rdma3_be {
+			cpu {
+				sound-dai = <&abox_rdma_3 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_3 1>;
+			};
+		};
+		rdma4_be {
+			cpu {
+				sound-dai = <&abox_rdma_4 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_4 1>;
+			};
+		};
+		rdma5_be {
+			cpu {
+				sound-dai = <&abox_rdma_5 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_5 1>;
+			};
+		};
+		rdma6_be {
+			cpu {
+				sound-dai = <&abox_rdma_6 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_6 1>;
+			};
+		};
+		rdma7_be {
+			cpu {
+				sound-dai = <&abox_rdma_7 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_7 1>;
+			};
+		};
+		rdma8_be {
+			cpu {
+				sound-dai = <&abox_rdma_8 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_8 1>;
+			};
+		};
+		rdma9_be {
+			cpu {
+				sound-dai = <&abox_rdma_9 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_9 1>;
+			};
+		};
+		rdma10_be {
+			cpu {
+				sound-dai = <&abox_rdma_10 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_10 1>;
+			};
+		};
+		rdma11_be {
+			cpu {
+				sound-dai = <&abox_rdma_11 1>;
+			};
+			platform {
+				sound-dai = <&abox_rdma_11 1>;
+			};
+		};
+		wdma0_be {
+			cpu {
+				sound-dai = <&abox_wdma_0 1>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_0 1>;
+			};
+		};
+		wdma1_be {
+			cpu {
+				sound-dai = <&abox_wdma_1 1>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_1 1>;
+			};
+		};
+		wdma2_be {
+			cpu {
+				sound-dai = <&abox_wdma_2 1>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_2 1>;
+			};
+		};
+		wdma3_be {
+			cpu {
+				sound-dai = <&abox_wdma_3 1>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_3 1>;
+			};
+		};
+		wdma4_be {
+			cpu {
+				sound-dai = <&abox_wdma_4 1>;
+			};
+			platform {
+				sound-dai = <&abox_wdma_4 1>;
+			};
+		};
+		usb {
+			cpu {
+				sound-dai = <&vabox 16>;
+			};
+		};
+		fwd {
+			cpu {
+				sound-dai = <&vabox 17>;
+			};
+		};
+	};
+
+	sec-audio-sysfs {
+		compatible = "samsung,audio-sysfs";
+		audio,no-earjack;
+		audio,num-amp = <2>;
+	};
+
+	sec-audio-debug {
+		compatible = "samsung,audio-debug";
+	};
+
+	reserved-memory {
+		/* calliope's DRAM: the firmware runs at this physical address */
+		abox_rmem: audio@f8000000 {
+			compatible = "exynos,abox_rmem";
+			reg = <0 0xf8000000 0x2a00000>;
+			no-map;
+		};
+	};
+};
+
+/* the rest of the old ABOX carve-out: the compressed-offload ring */
+&abox_reserved {
+	compatible = "exynos,abox_rdma_compr_buffer";
+	reg = <0 0xf7fb0000 0x50000>;
+};
+
+&pinctrl_peric1 {
+	spk_amp_reset: spk-amp-reset-pins {
+		samsung,pins = "gpb2-5";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+
+	rcv_amp_reset: rcv-amp-reset-pins {
+		samsung,pins = "gpb2-4";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+};
+
+&pinctrl_cmgp {
+	/* both amps' INTB, shared */
+	amp_irq: amp-irq-pins {
+		samsung,pins = "gpm24-0";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+};
+
+&pinctrl_peric0 {
+	main_mic_bias_en: main-mic-bias-en-pins {
+		samsung,pins = "gpp4-1";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+};
+
+&usi_i2c_peric0_15 {
+	status = "okay";
+};
+
+&hsi2c_31 {
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&hsi2c31_bus &amp_irq>;
+	status = "okay";
+
+	cs35l41_r: cs35l41@40 {
+		#sound-dai-cells = <1>;
+		compatible = "cirrus,cs35l41";
+		reg = <0x40>;
+		interrupts-extended = <&gpm24 0 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&spk_amp_reset>;
+		reset-gpios = <&gpb2 5 GPIO_ACTIVE_HIGH>;
+
+		cirrus,dsp-part-name = "cs35l40-bot";
+		cirrus,right-channel-amp;
+		cirrus,mfd-suffix = "_r";
+		cirrus,bd-suffix = "_1";
+		cirrus,use-fsync-errata;
+		cirrus,bd-max-temp = <110>;
+
+		cirrus,asp-sdout-hiz = <0x3>;
+
+		cirrus,dsp-noise-gate-enable;
+		cirrus,dsp-noise-gate-delay = <0x2>;
+		cirrus,dsp-noise-gate-threshold = <0x6>;
+
+		cirrus,hw-noise-gate-select = <0x3F>;
+		cirrus,hw-noise-gate-delay = <0x2>;
+		cirrus,hw-noise-gate-threshold = <0x6>;
+
+		cirrus,boost-peak-milliamp = <4100>;
+
+		cirrus,classh-internal-algo {
+			cirrus,classh-headroom = <0xb>;
+			cirrus,classh-release-rate = <0x4>;
+			cirrus,classh-mem-depth = <0x5>;
+			cirrus,classh-wk-fet-delay = <0x4>;
+			cirrus,classh-wk-fet-thld = <0x1>;
+		};
+
+		cirrus,gpio-config2 {
+			cirrus,gpio-src-select = <0x4>;
+			cirrus,gpio-output-enable;
+		};
+
+		cirrus,pwr-params {
+			/* cirrus,pwr-global-enable; */
+			cirrus,pwr-target-temp = <3700>;
+			cirrus,pwr-exit-temp = <3600>;
+		};
+	};
+
+	cs35l41_l: cs35l41@41 {
+		#sound-dai-cells = <1>;
+		compatible = "cirrus,cs35l41";
+		reg = <0x41>;
+		interrupts-extended = <&gpm24 0 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&rcv_amp_reset>;
+		reset-gpios = <&gpb2 4 GPIO_ACTIVE_HIGH>;
+
+		cirrus,dsp-part-name = "cs35l40-rcv";
+		cirrus,mfd-suffix = "";
+		cirrus,bd-suffix = "_0";
+		cirrus,use-fsync-errata;
+		cirrus,bd-max-temp = <100>;
+
+		cirrus,asp-sdout-hiz = <0x3>;
+
+		cirrus,dsp-noise-gate-enable;
+		cirrus,dsp-noise-gate-delay = <0x2>;
+		cirrus,dsp-noise-gate-threshold = <0x6>;
+
+		cirrus,hw-noise-gate-select = <0x3F>;
+		cirrus,hw-noise-gate-delay = <0x2>;
+		cirrus,hw-noise-gate-threshold = <0x6>;
+
+		cirrus,boost-peak-milliamp = <4100>;
+
+		cirrus,classh-internal-algo {
+			cirrus,classh-headroom = <0xb>;
+			cirrus,classh-release-rate = <0x4>;
+			cirrus,classh-mem-depth = <0x5>;
+			cirrus,classh-wk-fet-delay = <0x4>;
+			cirrus,classh-wk-fet-thld = <0x1>;
+		};
+
+		cirrus,gpio-config2 {
+			cirrus,gpio-src-select = <0x4>;
+			cirrus,gpio-output-enable;
+		};
+
+		cirrus,pwr-params {
+			/* cirrus,pwr-global-enable; */
+			cirrus,pwr-target-temp = <3900>;
+			cirrus,pwr-exit-temp = <3800>;
+		};
+	};
+};
+
+&vabox {
+	ext_bin_0: ext-bin@0 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "APSV_AUDIO_SLSI.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x582000>;
+		samsung,changable;
+	};
+
+	ext_bin_1: ext-bin@1 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "AP_AUDIO_SLSI.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x5EA000>;
+		samsung,changable;
+	};
+
+	ext_bin_2: ext-bin@2 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "APBargeIn_AUDIO_SLSI.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x652000>;
+		samsung,changable;
+	};
+
+	ext_bin_3: ext-bin@3 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "APBiBF_AUDIO_SLSI.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x655000>;
+		samsung,changable;
+	};
+
+	ext_bin_4: ext-bin@4 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "APDV_AUDIO_SLSI.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x656000>;
+		samsung,changable;
+	};
+
+	ext_bin_5: ext-bin@5 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "SoundBoosterParam.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x6D6000>;
+		samsung,changable;
+	};
+
+	ext_bin_6: ext-bin@6 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "bidirmic.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x700000>;
+	};
+
+	ext_bin_7: ext-bin@7 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "txse1.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x1800000>;
+	};
+
+	ext_bin_8: ext-bin@8 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "txse2.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x19e4000>;
+	};
+
+	ext_bin_9: ext-bin@9 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "volumemonitor.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x1a16000>;
+	};
+
+	ext_bin_10: ext-bin@10 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "sv.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x1A2F000>;
+	};
+
+	ext_bin_11: ext-bin@11 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "rxse.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x1E4F000>;
+	};
+
+	ext_bin_12: ext-bin@12 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "sb_music.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x1EFF000>;
+	};
+
+	ext_bin_13: ext-bin@13 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "sb_others.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x1FDD000>;
+	};
+
+	ext_bin_14: ext-bin@14 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "sb_ll.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x20BB000>;
+	};
+
+	ext_bin_15: ext-bin@15 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "listenbackeffect.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x2199000>;
+	};
+
+	ext_bin_16: ext-bin@16 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "a2dpcom.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x21FD000>;
+	};
+
+	ext_bin_17: ext-bin@17 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "avsyncmix.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x2341000>;
+	};
+
+	ext_bin_18: ext-bin@18 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "txse3.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x257C000>;
+	};
+
+	ext_bin_19: ext-bin@19 {
+		compatible = "samsung,abox-ext-bin";
+		samsung,name = "APTV_AUDIO_SLSI.bin";
+		samsung,area = <1>;
+		samsung,offset = <0x6DA000>;
+		samsung,changable;
+	};
+};

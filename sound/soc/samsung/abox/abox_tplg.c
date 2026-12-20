@@ -1109,7 +1109,7 @@ static int abox_tplg_link_load(struct snd_soc_component *cmpnt, int index,
 	dev_dbg(dev, "%s(%s)\n", __func__, link->stream_name);
 
 	if (cfg) {
-		struct snd_soc_dai_link_component dlc;
+		struct snd_soc_dai_link_component dlc = {};
 		struct snd_soc_tplg_private *priv = &cfg->priv;
 		unsigned int rate, width, channels, period_size, periods;
 		bool packed;
@@ -1139,7 +1139,9 @@ static int abox_tplg_link_load(struct snd_soc_component *cmpnt, int index,
 			data = dai->driver->dobj.private;
 			if (!data || !data->dev_platform)
 				continue;
-			link->platforms->name = dev_name(data->dev_platform);
+			/* Keep an explicit DT platform selector when present. */
+			if (link->num_platforms && !link->platforms->of_node)
+				link->platforms->name = dev_name(data->dev_platform);
 			link->ignore_suspend = 1;
 			break;
 		}

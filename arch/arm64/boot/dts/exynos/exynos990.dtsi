@@ -1236,6 +1236,23 @@
 			status = "disabled";
 		};
 
+		/* ABOX's and VTS's audio clocks; PD_AUD/PD_VTS stay on from S-Boot */
+		cmu_aud: clock-controller@18c00000 {
+			compatible = "samsung,exynos990-cmu-aud";
+			reg = <0x18c00000 0x8000>;
+			#clock-cells = <1>;
+			clocks = <&oscclk>;
+			clock-names = "oscclk";
+		};
+
+		cmu_vts: clock-controller@15500000 {
+			compatible = "samsung,exynos990-cmu-vts";
+			reg = <0x15500000 0x8000>;
+			#clock-cells = <1>;
+			clocks = <&oscclk>;
+			clock-names = "oscclk";
+		};
+
 		/* SysMMU v7.4 (VM capable) in front of the ABOX DMAs */
 		sysmmu_aud: iommu@18e50000 {
 			compatible = "samsung,exynos-sysmmu";
