@@ -129,7 +129,11 @@ static int __init abox_dbg_slog_setup(struct reserved_mem *rmem)
 /* 7.x: RESERVEDMEM_OF_DECLARE takes ops; a bare function here is jumped through as data */
 static int __init abox_dbg_slog_setup_node_init(unsigned long node, struct reserved_mem *rmem)
 {
-	return abox_dbg_slog_setup(rmem);
+	/* rmem points into an __initdata array; keep a copy past init */
+	static struct reserved_mem copy;
+
+	copy = *rmem;
+	return abox_dbg_slog_setup(&copy);
 }
 
 static const struct reserved_mem_ops abox_dbg_slog_ops = {
@@ -163,7 +167,11 @@ static int __init abox_dbg_rmem_setup(struct reserved_mem *rmem)
 /* 7.x: RESERVEDMEM_OF_DECLARE takes ops; a bare function here is jumped through as data */
 static int __init abox_dbg_rmem_setup_node_init(unsigned long node, struct reserved_mem *rmem)
 {
-	return abox_dbg_rmem_setup(rmem);
+	/* rmem points into an __initdata array; keep a copy past init */
+	static struct reserved_mem copy;
+
+	copy = *rmem;
+	return abox_dbg_rmem_setup(&copy);
 }
 
 static const struct reserved_mem_ops abox_dbg_rmem_ops = {

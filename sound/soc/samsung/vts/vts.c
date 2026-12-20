@@ -157,7 +157,11 @@ static int __init vts_rmem_setup(struct reserved_mem *rmem)
 /* 7.x: RESERVEDMEM_OF_DECLARE takes ops; a bare function here is jumped through as data */
 static int __init vts_rmem_setup_node_init(unsigned long node, struct reserved_mem *rmem)
 {
-	return vts_rmem_setup(rmem);
+	/* rmem points into an __initdata array; keep a copy past init */
+	static struct reserved_mem copy;
+
+	copy = *rmem;
+	return vts_rmem_setup(&copy);
 }
 
 static const struct reserved_mem_ops vts_rmem_ops = {
