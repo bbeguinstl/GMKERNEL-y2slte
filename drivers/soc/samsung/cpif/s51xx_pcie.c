@@ -240,10 +240,15 @@ void s51xx_pcie_save_state(struct pci_dev *pdev)
 	/* Disable L1.2 before PCIe power off */
 	s51xx_pcie_l1ss_ctrl(0);
 
+	/* link-on resets the root port too */
+	if (pcie_find_root_port(pdev))
+		pci_save_state(pcie_find_root_port(pdev));
+
 	pci_clear_master(pdev);
 
 	pci_save_state(pdev);
 
+	kfree(s51xx_pcie->pci_saved_configs);
 	s51xx_pcie->pci_saved_configs = pci_store_saved_state(pdev);
 
 	s51xx_pcie_chk_ep_conf(pdev);
@@ -271,6 +276,9 @@ void s51xx_pcie_restore_state(struct pci_dev *pdev)
 		mif_err("It's not Linked - Ignore restore state!!!\n");
 		return;
 	}
+
+	if (pcie_find_root_port(pdev))
+		pci_restore_state(pcie_find_root_port(pdev));
 
 	if (pci_set_power_state(pdev, PCI_D0))
 		mif_err("Can't set D0 state!!!!\n");
@@ -409,28 +417,23 @@ static int s51xx_pcie_probe(struct pci_dev *pdev,
 			const struct pci_device_id *ent)
 {
 	int ret;
-	int __maybe_unused i;
 	struct s51xx_pcie *s51xx_pcie;
 	struct device *dev = &pdev->dev;
 	struct pci_driver *driver = pdev->driver;
 	struct modem_ctl *mc = container_of(driver, struct modem_ctl, pci_driver);
 	struct device *mc_dev = mc->dev;
-	struct pci_bus *bus = pdev->bus;
-	struct pci_dev *bus_self = bus->self;
-	struct resource *tmp_rsc;
-	int resno = 8;
-	u32 val, db_addr;
+	u32 db_addr;
 
 	dev_info(dev, "%s EP driver Probe(%s), chNum: %d\n", driver->name, __func__,
 			mc->pcie_ch_num);
 
 	s51xx_pcie = devm_kzalloc(dev, sizeof(*s51xx_pcie), GFP_KERNEL);
+	if (!s51xx_pcie)
+		return -ENOMEM;
 	s51xx_pcie->s51xx_pdev = pdev;
 	s51xx_pcie->irq_num_base = pdev->irq;
 	s51xx_pcie->link_status = 1;
 	s51xx_pcie->pcie_channel_num = mc->pcie_ch_num;
-
-	mc->s51xx_pdev = pdev;
 
 	if (of_property_read_u32(mc_dev->of_node, "pci_db_addr",
 					&db_addr)) {
@@ -438,31 +441,22 @@ static int s51xx_pcie_probe(struct pci_dev *pdev,
 		return -EINVAL;
 	}
 
-	pci_write_config_dword(pdev, PCI_BASE_ADDRESS_0, db_addr);
-	pci_read_config_dword(pdev, PCI_BASE_ADDRESS_0, &val);
-	val &= PCI_BASE_ADDRESS_MEM_MASK;
-	s51xx_pcie->dbaddr_offset = db_addr - val;
-	dev_info(dev, "db_addr : 0x%x , val : 0x%x, offset : 0x%x\n",
-		db_addr, val, (unsigned int)s51xx_pcie->dbaddr_offset);
-
-	pr_err("Disable BAR resources.\n");
-	for (i = 0; i < 6; i++) {
-		pdev->resource[i].start = 0x0;
-		pdev->resource[i].end = 0x0;
-		pdev->resource[i].flags = 0x82000000;
-		pci_update_resource(pdev, i);
+	/*
+	 * GMKERNEL: stock rewrites BAR0 by hand and takes the doorbell from the root
+	 * port's resource 8, which is an SR-IOV slot here (CONFIG_PCI_IOV), not the
+	 * memory window: that gives a doorbell at a bogus address and an SError. The PCI
+	 * core has assigned BAR0 already (gen4_fixup_s5123_class), so use that, as
+	 * s5123-cp does. pci_db_addr only gives the offset inside the 1 MiB BAR.
+	 */
+	s51xx_pcie->dbaddr_base = pci_resource_start(pdev, 0);
+	s51xx_pcie->dbaddr_offset = db_addr & (SZ_1M - 1);
+	dev_info(dev, "BAR0 %pR, doorbell offset 0x%x\n", &pdev->resource[0],
+		 (unsigned int)s51xx_pcie->dbaddr_offset);
+	if (!s51xx_pcie->dbaddr_base ||
+	    pci_resource_len(pdev, 0) < s51xx_pcie->dbaddr_offset + SZ_4) {
+		dev_err(dev, "BAR0 has no doorbell\n");
+		return -ENODEV;
 	}
-
-	/* EP BAR setup: BAR0 (4kB) */
-	pdev->resource[0].start = val;
-	pdev->resource[0].end = val + SZ_4K;
-	pdev->resource[0].flags = 0x82000000;
-	pci_update_resource(pdev, 0);
-
-	/* get Doorbell base address from root bus range */
-	tmp_rsc = bus_self->resource + resno;
-	dev_info(&bus_self->dev, "[%s] BAR %d: tmp rsc : %pR\n", __func__, resno, tmp_rsc);
-	s51xx_pcie->dbaddr_base = tmp_rsc->start;
 
 	pr_err("Set Doorbell register addres.\n");
 	s51xx_pcie->doorbell_addr = devm_ioremap(&pdev->dev,
@@ -476,8 +470,10 @@ static int s51xx_pcie_probe(struct pci_dev *pdev,
 		s51xx_pcie->doorbell_addr, (unsigned long int)s51xx_pcie->dbaddr_base,
 					(unsigned long int)s51xx_pcie->dbaddr_offset);
 
-	if (s51xx_pcie->doorbell_addr == NULL)
+	if (s51xx_pcie->doorbell_addr == NULL) {
 		pr_err("Can't ioremap doorbell address!!!\n");
+		return -ENOMEM;
+	}
 
 	pr_info("Register PCIE notification LINKDOWN event...\n");
 	s51xx_pcie->pcie_event.events = EXYNOS_PCIE_EVENT_LINKDOWN;
@@ -495,10 +491,13 @@ static int s51xx_pcie_probe(struct pci_dev *pdev,
 
 	pr_err("Enable PCI device...\n");
 	ret = pci_enable_device(pdev);
+	if (ret)
+		dev_err(dev, "pci_enable_device() error %d\n", ret);
 
 	pci_set_master(pdev);
 
 	pci_set_drvdata(pdev, s51xx_pcie);
+	mc->s51xx_pdev = pdev;
 
 	return 0;
 }
@@ -539,14 +538,16 @@ void print_msi_register(struct pci_dev *pdev)
 
 static void s51xx_pcie_remove(struct pci_dev *pdev)
 {
-	pr_err("s51xx PCIe Remove!!!\n");
+	struct modem_ctl *mc = container_of(pdev->driver, struct modem_ctl, pci_driver);
 
-	pci_release_regions(pdev);
+	pr_err("s51xx PCIe Remove!!!\n");
+	mc->s51xx_pdev = NULL;
 }
 
 /* For Test */
 static struct pci_device_id s51xx_pci_id_tbl[] = {
-	{ PCI_VENDOR_ID_SAMSUNG, PCI_ANY_ID, PCI_ANY_ID, PCI_ANY_ID, },   // SC Basic
+	/* not PCI_ANY_ID: the root port also carries Samsung's vendor ID */
+	{ PCI_DEVICE(PCI_VENDOR_ID_SAMSUNG, 0xa5a5) },
 	{ }
 };
 
@@ -564,14 +565,24 @@ static struct pci_driver s51xx_driver = {
  */
 int s51xx_pcie_init(struct modem_ctl *mc)
 {
+	static bool registered;
 	int ch_num = mc->pcie_ch_num;
 	int ret;
+
+	/* the caller retries after a failed link-up; the driver is already there then */
+	if (registered)
+		return 0;
 
 	pr_err("Register PCIE drvier for s51xx.(chNum: %d, mc: 0x%p)\n", ch_num, mc);
 
 	mc->pci_driver = s51xx_driver;
 
 	ret = pci_register_driver(&mc->pci_driver);
+	if (ret) {
+		mif_err("pci_register_driver() error %d\n", ret);
+		return ret;
+	}
+	registered = true;
 
 	/* Create PROC fs */
 	proc_create("driver/s51xx_pcie_proc", 0, NULL, &s51xx_pcie_proc_fops);

@@ -1125,7 +1125,7 @@ int s5100_poweron_pcie(struct modem_ctl *mc)
 		mif_err("DBG: MSI sfr not set up, yet(s5100_pdev is NULL)");
 	}
 
-	if (mld->msi_irq_base_enabled == 0) {
+	if (mld->msi_irq_base > 0 && mld->msi_irq_base_enabled == 0) {
 		enable_irq(mld->msi_irq_base);
 		mld->msi_irq_base_enabled = 1;
 	}

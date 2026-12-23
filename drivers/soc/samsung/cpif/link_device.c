@@ -2776,7 +2776,8 @@ static int shmem_ioctl(struct link_device *ld, struct io_device *iod,
 			return -EINVAL;
 		}
 
-		strncpy(str, base + SHMEM_BOOTLOG_OFFSET, size);
+		memcpy(str, base + SHMEM_BOOTLOG_OFFSET, size);
+		str[size] = '\0';
 		mif_info("CP boot log[%d] : %s\n", size, str);
 		break;
 	}
@@ -4202,6 +4203,12 @@ struct link_device *create_link_device(struct platform_device *pdev, enum modem_
 error:
 	//shm_release_regions();
 
+	if (mld->dummy_net) {
+		napi_disable(&mld->mld_napi);
+		netif_napi_del(&mld->mld_napi);
+		free_netdev(mld->dummy_net);
+	}
+	modem->mld = NULL;
 	kfree(mld);
 	mif_err("xxx\n");
 	return NULL;

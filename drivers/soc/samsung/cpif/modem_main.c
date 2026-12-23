@@ -34,6 +34,8 @@
 #include <linux/irq.h>
 #include <linux/gpio.h>
 #include <linux/proc_fs.h>
+#include <linux/reboot.h>
+#include <linux/suspend.h>
 #ifdef CONFIG_OF
 #include <linux/gpio.h>
 #endif
@@ -58,6 +60,7 @@
 #include "modem_prj.h"
 #include "modem_variation.h"
 #include "modem_utils.h"
+#include "boot_device_spi.h"
 #include "cpif_clat_info.h"
 #include "cpif_tethering_info.h"
 
@@ -966,6 +969,42 @@ static struct attribute *cpif_qos_attrs[] = {
 ATTRIBUTE_GROUPS(cpif_qos);
 #endif /* End of CONFIG_MODEM_IF_LEGACY_QOS */
 
+/*
+ * GMKERNEL, bring-up only: the modem stays off until it is asked for, so that a crash in
+ * this driver cannot stop the phone from booting. As root, after boot:
+ *   echo 1 > /sys/module/modem_main/parameters/start
+ * or modem_main.start=1 on the kernel command line.
+ */
+static bool cpif_start;
+static struct platform_device *cpif_waiting;
+
+static void cpif_start_work_fn(struct work_struct *work)
+{
+	int ret;
+
+	if (!cpif_waiting)
+		return;
+	ret = device_attach(&cpif_waiting->dev);
+	mif_info("start: device_attach() %d\n", ret);
+}
+static DECLARE_WORK(cpif_start_work, cpif_start_work_fn);
+
+static int cpif_start_set(const char *val, const struct kernel_param *kp)
+{
+	int ret = param_set_bool(val, kp);
+
+	if (!ret && cpif_start && cpif_waiting)
+		schedule_work(&cpif_start_work);
+	return ret;
+}
+
+static const struct kernel_param_ops cpif_start_ops = {
+	.set = cpif_start_set,
+	.get = param_get_bool,
+};
+module_param_cb(start, &cpif_start_ops, &cpif_start, 0644);
+MODULE_PARM_DESC(start, "power up the modem driver (default 0: wait)");
+
 static int cpif_probe(struct platform_device *pdev)
 {
 	int i;
@@ -978,6 +1017,25 @@ static int cpif_probe(struct platform_device *pdev)
 	struct link_device *ld;
 	enum mif_sim_mode sim_mode;
 	int err;
+
+	if (!cpif_start) {
+		cpif_waiting = pdev;
+		mif_info("waiting for the \"start\" parameter\n");
+		return -ENODEV;
+	}
+
+#if IS_ENABLED(CONFIG_BOOT_DEVICE_SPI)
+	if (dev->of_node) {
+		u32 bus_num;
+
+		/* before anything is registered: the failure paths leave notifiers behind */
+		if (!of_property_read_u32(dev->of_node, "cpboot_spi_bus_num", &bus_num) &&
+		    !cpboot_spi_get_device(bus_num)) {
+			mif_info("boot SPI bus %u not ready yet, deferring\n", bus_num);
+			return -EPROBE_DEFER;
+		}
+	}
+#endif
 
 	mif_info("Exynos CP interface driver %s\n", get_cpif_driver_version());
 
@@ -1112,8 +1170,12 @@ free_iod:
 	kfree(iod);
 
 free_mc:
-	if (modemctl)
+	if (modemctl) {
+		/* s5100_init_modemctl_device() registered these */
+		unregister_reboot_notifier(&modemctl->reboot_nb);
+		unregister_pm_notifier(&modemctl->pm_notifier);
 		devm_kfree(dev, modemctl);
+	}
 
 	if (msd)
 		devm_kfree(dev, msd);

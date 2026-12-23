@@ -128,7 +128,7 @@ int cp_get_log_dump(struct io_device *iod, struct link_device *ld, unsigned long
 
 	case LOG_IDX_DATABUF:
 #if defined(CONFIG_CP_PKTPROC_V2)
-		base = phys_to_virt(cp_shmem_get_base(cp_num, SHMEM_PKTPROC));
+		base = cp_shmem_get_region(cp_num, SHMEM_PKTPROC);
 		size = cp_shmem_get_size(cp_num, SHMEM_PKTPROC);
 #else
 		base = phys_to_virt(cp_shmem_get_base(cp_num, SHMEM_PKTPROC));

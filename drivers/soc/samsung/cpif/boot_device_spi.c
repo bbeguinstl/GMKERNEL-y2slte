@@ -163,7 +163,14 @@ static const struct of_device_id cpboot_spi_dt_match[] = {
 };
 MODULE_DEVICE_TABLE(of, cpboot_spi_dt_match);
 
+static const struct spi_device_id cpboot_spi_ids[] = {
+	{ "exynos-cp-spi", 0 },
+	{ }
+};
+MODULE_DEVICE_TABLE(spi, cpboot_spi_ids);
+
 static struct spi_driver cpboot_spi_driver = {
+	.id_table = cpboot_spi_ids,
 	.driver = {
 		.name = "cpboot_spi",
 		.owner = THIS_MODULE,

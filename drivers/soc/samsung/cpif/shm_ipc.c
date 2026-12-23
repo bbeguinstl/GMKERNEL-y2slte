@@ -18,6 +18,7 @@
 #include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/dma-mapping.h>
+#include <linux/io.h>
 #include <linux/slab.h>
 #include <linux/shm_ipc.h>
 #include <linux/of_reserved_mem.h>
@@ -305,30 +306,23 @@ int cp_shmem_get_mem_map_on_cp_flag(u32 cp_num)
 }
 EXPORT_SYMBOL(cp_shmem_get_mem_map_on_cp_flag);
 
-static struct page *nc_region_pages[SZ_64K];
+/*
+ * GMKERNEL: the modem regions are "no-map" reserved memory. They are not in the
+ * linear map (phys_to_virt() on them faults), and the GEN4 host is not IO coherent,
+ * so every mapping is write-combined, as in drivers/misc/s5123-cp.c.
+ */
 void __iomem *cp_shmem_get_nc_region(unsigned long base, u32 size)
 {
-	int i;
-	unsigned int num_pages = (size >> PAGE_SHIFT);
-	pgprot_t prot = pgprot_writecombine(PAGE_KERNEL);
-	void *v_addr;
+	void __iomem *v_addr;
 
-	if (!base)
+	if (!base || !size)
 		return NULL;
 
-	if (size > (num_pages << PAGE_SHIFT))
-		num_pages++;
+	v_addr = ioremap_wc(base, size);
+	if (!v_addr)
+		mif_err("Failed to map 0x%08lx size 0x%08x\n", base, size);
 
-	for (i = 0; i < num_pages; i++) {
-		nc_region_pages[i] = phys_to_page(base);
-		base += PAGE_SIZE;
-	}
-
-	v_addr = vmap(nc_region_pages, num_pages, VM_MAP, prot);
-	if (v_addr == NULL)
-		mif_err("%s: Failed to vmap pages\n", __func__);
-
-	return (void __iomem *)v_addr;
+	return v_addr;
 }
 EXPORT_SYMBOL(cp_shmem_get_nc_region);
 
@@ -337,10 +331,8 @@ void __iomem *cp_shmem_get_region(u32 cp, u32 idx)
 	if (_cp_shmem[cp][idx].v_base)
 		return _cp_shmem[cp][idx].v_base;
 
-	if (_cp_shmem[cp][idx].cached)
-		_cp_shmem[cp][idx].v_base = phys_to_virt(_cp_shmem[cp][idx].p_base);
-	else
-		_cp_shmem[cp][idx].v_base = cp_shmem_get_nc_region(_cp_shmem[cp][idx].p_base, _cp_shmem[cp][idx].size);
+	/* "region,cached" is ignored, see cp_shmem_get_nc_region() */
+	_cp_shmem[cp][idx].v_base = cp_shmem_get_nc_region(_cp_shmem[cp][idx].p_base, _cp_shmem[cp][idx].size);
 
 	return _cp_shmem[cp][idx].v_base;
 }
@@ -349,7 +341,8 @@ EXPORT_SYMBOL(cp_shmem_get_region);
 void cp_shmem_release_region(u32 cp, u32 idx)
 {
 	if (_cp_shmem[cp][idx].v_base)
-		vunmap(_cp_shmem[cp][idx].v_base);
+		iounmap(_cp_shmem[cp][idx].v_base);
+	_cp_shmem[cp][idx].v_base = NULL;
 }
 EXPORT_SYMBOL(cp_shmem_release_region);
 

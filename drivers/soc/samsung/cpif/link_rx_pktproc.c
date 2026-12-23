@@ -114,8 +114,6 @@ static int pktproc_get_pkt_from_ringbuf_mode(struct pktproc_queue *q, struct sk_
 		ret = -EINVAL;
 		goto rx_error_on_desc;
 	}
-	if (!q->ppa->use_hw_iocc)
-		__inval_dcache_area(src, len);
 	pp_debug("len:%d ch_id:%d src:%pK\n", len, ch_id, src);
 
 	/* Build skb */
@@ -217,8 +215,6 @@ static int pktproc_fill_data_addr(struct pktproc_queue *q)
 			spin_unlock_irqrestore(&q->lock, flags);
 			return -ENOMEM;
 		}
-		if (!q->ppa->use_hw_iocc)
-			__inval_dcache_area(addr, MIF_BUFF_DEFAULT_CELL_SIZE);
 
 		desc[*q->fore_ptr].data_addr = (u32)(addr - q->data) +
 						q->q_info->data_base +
@@ -283,8 +279,6 @@ static int pktproc_get_pkt_from_sktbuf_mode(struct pktproc_queue *q, struct sk_b
 		ret = -EINVAL;
 		goto rx_error_on_desc;
 	}
-	if (!q->ppa->use_hw_iocc)
-		__inval_dcache_area(src, MIF_BUFF_DEFAULT_CELL_SIZE);
 	pp_debug("len:%d ch_id:%d src:%pK\n", len, ch_id, src);
 
 	/* Build skb */
@@ -373,13 +367,12 @@ static int pktproc_check_buffer_status(struct pktproc_queue *q, u32 budget)
 	if (q->ppa->desc_mode != DESC_MODE_SKTBUF)
 		return 0;
 
-	if ((q->manager->free_cell_count < budget) ||
-		(circ_get_space(q->q_info->num_desc, *q->rear_ptr, *q->fore_ptr) < budget)) {
-		q->stat.use_memcpy_cnt++;
-		return 1;
-	}
-
-	return 0;
+	/*
+	 * GMKERNEL: the buffers are an ioremap of no-map memory. They have no struct
+	 * page the skb code can use, so __build_skb() on them is not possible.
+	 */
+	q->stat.use_memcpy_cnt++;
+	return 1;
 }
 
 static int pktproc_clean_rx_ring(struct pktproc_queue *q, int budget, int *work_done)
@@ -791,7 +784,7 @@ int pktproc_init(struct pktproc_adaptor *ppa)
 			if (pktproc_check_active(q->ppa, q->q_idx))
 				pktproc_clear_data_addr(q);
 
-			q->use_memcpy = 0;
+			q->use_memcpy = 1;
 			q->stat.use_memcpy_cnt = 0;
 			break;
 		default:
@@ -898,10 +891,7 @@ int pktproc_create(struct platform_device *pdev, struct mem_link_device *mld, u3
 
 	/* Get base addr */
 	mif_info("memaddr:0x%08x memsize:0x%08x\n", memaddr, memsize);
-	if (ppa->use_hw_iocc)
-		ppa->info_base = phys_to_virt(memaddr);
-	else
-		ppa->info_base = cp_shmem_get_nc_region(memaddr, ppa->info_rgn_size + ppa->desc_rgn_size);
+	ppa->info_base = cp_shmem_get_nc_region(memaddr, ppa->info_rgn_size + ppa->desc_rgn_size);
 	if (!ppa->info_base) {
 		mif_err("ppa->info_base error\n");
 		return -ENOMEM;
@@ -910,11 +900,14 @@ int pktproc_create(struct platform_device *pdev, struct mem_link_device *mld, u3
 	memset(ppa->info_base, 0, ppa->info_rgn_size + ppa->desc_rgn_size);
 	mif_info("info + desc size:0x%08x\n", ppa->info_rgn_size + ppa->desc_rgn_size);
 
-	ppa->data_base = phys_to_virt(memaddr + ppa->data_rgn_offset);
 	data_size = memsize - (ppa->info_rgn_size + ppa->desc_rgn_size);
+	ppa->data_base = cp_shmem_get_nc_region(memaddr + ppa->data_rgn_offset, data_size);
+	if (!ppa->data_base) {
+		mif_err("ppa->data_base error\n");
+		iounmap(ppa->info_base);
+		return -ENOMEM;
+	}
 	data_size_by_q = data_size / ppa->num_queue;
-	if (!ppa->use_hw_iocc)
-		__inval_dcache_area(ppa->data_base, data_size);
 	mif_info("Total data buffer size:0x%08x Queue:%d Size by queue:0x%08x\n",
 					data_size, ppa->num_queue, data_size_by_q);
 
@@ -986,7 +979,7 @@ int pktproc_create(struct platform_device *pdev, struct mem_link_device *mld, u3
 			q->q_info->data_base = ppa->cp_base + ppa->data_rgn_offset;
 			q->data_size = data_size;
 
-			q->use_memcpy = 0;
+			q->use_memcpy = 1;
 			q->stat.use_memcpy_cnt = 0;
 
 			q->q_info->num_desc = (data_size_by_q / q->manager->cell_size) * ppa->desc_num_ratio_percent / 100;
@@ -1063,8 +1056,8 @@ create_error:
 	if (ppa->manager)
 		exit_mif_buff_mng(ppa->manager);
 
-	if (!ppa->use_hw_iocc && ppa->info_base)
-		vunmap(ppa->info_base);
+	iounmap(ppa->data_base);
+	iounmap(ppa->info_base);
 
 	return ret;
 }

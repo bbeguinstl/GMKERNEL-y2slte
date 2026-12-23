@@ -9,8 +9,8 @@
  * instead of the r8s's s5123-cp driver (VibeOS/Debian userspace).
  *
  * Differences from stock:
- * - pktproc_use_hw_iocc = <0>: the GEN4 host has no IO coherency, cpif
- *   cleans/invalidates the packet buffers instead.
+ * - pktproc_use_hw_iocc = <0> and region,cached = <0>: the GEN4 host has no IO
+ *   coherency and the regions are no-map, so cpif maps them write-combined.
  * - The reserved regions already in the board get compatible and rmem_index
  *   so cpif's reserved-mem hook finds them (0 = IPC, 1 = MSI, 2 = PKTPROC).
  * - pcie_1 takes the r8s's link setup (PERST, regions, EL2 S2MPU grant).
@@ -429,7 +429,7 @@
 				region,rmem = <0>;
 				region,offset = <0x00000000>;
 				region,size = <0x00800000>;
-				region,cached = <1>;
+				region,cached = <0>;
 			};
 			msi {
 				region,name = "MSI";
@@ -445,7 +445,7 @@
 				region,rmem = <2>;
 				region,offset = <0x00000000>;
 				region,size = <0x04000000>;
-				region,cached = <1>;
+				region,cached = <0>;
 			};
 		};
 	};

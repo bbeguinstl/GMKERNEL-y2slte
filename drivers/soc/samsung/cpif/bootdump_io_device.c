@@ -391,7 +391,8 @@ static long bootdump_ioctl(struct file *filp, unsigned int cmd, unsigned long ar
 				msleep(1000);
 		}
 #else
-		panic("%s", buff);
+		/* GMKERNEL: a dead modem must not take the phone down */
+		mif_err("kernel panic requested by %s, ignored\n", current->comm);
 #endif
 		return 0;
 	}
